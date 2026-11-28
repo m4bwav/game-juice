@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261128-2 · 2026-11-28 · VFX beat-share row (1.7.5)
+- because: harvest: majidmanzarpour three.js game skills (id mm-vfx-anticipation-impact-aftermath; MIT, parameters paraphrased, nothing copied)
+- files: references/principles.md (parameter table)
+- New row: the five VFX beats with their shares of the effect, the pre-impact dip and the asymmetric impact envelope, engine-neutral. Triggers unchanged, so evals were not re-run.
+
 ### C-20261128-1 · 2026-11-28 · Damage-scaled knockback and staged construction rows (1.7.3)
 - because: harvest: kevintngo repo harvest 2026-11-28 (ids kevintngo-voidlight and 1y66rh1-play; github.com/kevintngo/arena-fighter has no licence and github.com/kevintngo/cinderwatch is MIT: parameters and ideas only, nothing copied)
 - files: references/principles.md (parameter table)
