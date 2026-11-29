@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261128-3 · 2026-11-28 · Leading vehicle camera and slide-driven tyre mark rows (1.7.6)
+- because: harvest: mrdoob/Starter-Kit-Racing (id mrdoob-starter-kit-racing; MIT, parameters paraphrased, nothing copied)
+- files: references/principles.md (parameter table)
+- Two rows: a top-down camera that leads the car by velocity within a clamp, and tyre marks whose opacity follows slip. Triggers unchanged, so evals were not re-run.
+
 ### C-20261128-2 · 2026-11-28 · VFX beat-share row (1.7.5)
 - because: harvest: majidmanzarpour three.js game skills (id mm-vfx-anticipation-impact-aftermath; MIT, parameters paraphrased, nothing copied)
 - files: references/principles.md (parameter table)
