@@ -38,7 +38,7 @@ If the project has no juice settings yet, add the settings hook from the engine 
 
 ## Sfxwright, when installed
 
-If the sfxwright plugin is present, hand it the hit, pickup and UI events that need a sound or a variation set. Read its `sounds.json`: the takes with `picked: true` are the clips, and `randomize` gives the starting pitch and volume ranges for your named constants. Without it, apply pitch variation to the clips the game already has; the steps here work alone.
+If the sfxwright plugin is present, hand it the hit, pickup and UI events that need a sound or a variation set. Read its `sounds.json`: the takes with `picked: true` are the clips, and `randomize` gives the starting pitch and volume ranges for your named constants. Without it, apply pitch variation to the clips the game already has: a per-play pitch range of about 0.9-1.1 for impacts (0.95-1.05 for UI and voices), and never the same clip twice in a row when an event has several takes; one shipped game sets these on nearly every sound. The steps here work alone.
 
 ## Step 4: verify, then record
 
