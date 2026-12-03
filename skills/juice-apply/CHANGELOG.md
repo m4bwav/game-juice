@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Damage-through-controls toggle (
 - files: references/accessibility.md (settings table)
 - Adds a default-on toggle for the low-health handling effect. Triggers unchanged, so evals were not re-run.
 
+### C-20261202-1 · 2026-12-02 · Pitch range and no-repeat defaults in the sfxwright fallback (1.7.7)
+- because: technique harvest leftovers (RimWorld sound defs, local study, ideas only; deferred as not edited in the first run)
+- files: SKILL.md (sfxwright paragraph)
+- Without sfxwright, the audio step now gives 0.9-1.1 pitch for impacts, 0.95-1.05 for UI and voices, and no same-take-twice. Triggers unchanged, so evals were not re-run.
+
 ### C-20261123-1 · 2026-11-23 · countup_plan.py --triggers and --tally-rows (1.7.2)
 - because: harvest: Balatro notes, local game harvest 2026-11-23 (written fresh from notes)
 - files: scripts/countup_plan.py, SKILL.md (Step 3), tests/check_countup.py
