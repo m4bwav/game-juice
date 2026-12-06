@@ -14,6 +14,8 @@ Works with Claude Code, Copilot, Codex, Cursor, and anything that reads Agent Sk
 
 ## Install
 
+New to this? Start with [Getting started](https://github.com/m4bwav/game-juice/wiki/Getting-Started). The scanner needs [Python 3.9 or later](https://github.com/m4bwav/game-juice/wiki/Install-Python); [Troubleshooting](https://github.com/m4bwav/game-juice/wiki/Troubleshooting) covers the usual errors.
+
 **Claude Code**
 
 ```
