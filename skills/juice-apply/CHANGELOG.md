@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Damage-through-controls toggle (
 - files: references/accessibility.md (settings table)
 - Adds a default-on toggle for the low-health handling effect. Triggers unchanged, so evals were not re-run.
 
+### C-20261211-1 · 2026-12-11 · Level UI sounds as a set (1.7.8)
+- because: technique harvest m1ckc3s-procedural-sounds (procedural-sounds by Mick Cesanek, MIT): UI sounds levelled by their loudest 50 ms window with hovers 6 dB under; sfxwright 0.9.0 added `sfx.py level` for it
+- files: SKILL.md (sfxwright paragraph)
+- Adds one sentence: level side-by-side UI sounds as a set, hovers quieter. Triggers unchanged, so evals were not re-run.
+
 ### C-20261202-1 · 2026-12-02 · Pitch range and no-repeat defaults in the sfxwright fallback (1.7.7)
 - because: technique harvest leftovers (RimWorld sound defs, local study, ideas only; deferred as not edited in the first run)
 - files: SKILL.md (sfxwright paragraph)
