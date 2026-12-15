@@ -74,6 +74,8 @@ Each principle has an ID (`P-xx`) so reports can cite it in a few characters. Th
 
 **P-30 Signal a phase change with the whole screen.** When the game switches mode (build to fight, day to night, calm to boss), shift the palette and light of the entire frame, not one widget, and pair it with a short title beat that names the new phase. A strong overall brightness gap makes the switch readable at a glance. *Observed in the Thronefall trailer, 2026-11-23: night frames measured about 45-50 mean luminance against about 90-155 for day.*
 
+**P-31 Overshoot a little, then shiver: two springs, not one.** A thing that pops into place (a card folding up, a panel snapping open, a sign landing) reads as stiff and springy when it passes its rest by 8-15 % and then shivers 4-6 small times, still within about a second. One spring or one elastic ease cannot do both: damped for 11-15 % overshoot it swings back once or twice and stops dead, and loosened until it shivers five times it overshoots about 36 %, which reads as rubber. Use two regimes: a soft spring that arrives with speed, then from the first moment it reaches rest a stiff spring about rest with drag that grows with speed and a little friction, so the big swing dies fast and the tail ends after 2-3 cycles. Going away is softer, with one small bounce at the end. In games: keep elastic eases for cartoon toys; use the two-regime spring for card, paper, wood or metal that should feel stiff. *xikhar/papercraft motion notes (MIT, from a shipped browser pop-up game), measured in threewright's popup-hinge-spring recipe test, 2026-12-15; P-03, P-08.* <!-- harvestwright: xikhar-papercraft https://github.com/xikhar/papercraft tier A 2026-12-15 -->
+
 ## Parameter starting points (tune by eye, then by playtest)
 
 These are starting values that published talks and the books converge on, not rules. They are dated in RESEARCH.md.
@@ -88,6 +90,7 @@ These are starting values that published talks and the books converge on, not ru
 | Camera kick | 2-6 px away from shot direction, recover over 80-150 ms | directional, unlike shake |
 | Squash/stretch | 1.2-1.4 × along motion, inverse on the other axis, 80-150 ms back | preserve volume |
 | UI press | scale 0.9-0.95 down 50 ms, back with ease-out-back 120-200 ms | plus a click sound |
+| Pop into place (stiff card, panel) | 8-15 % overshoot, 4-6 shivers of 0.5° or more, within 1 % by 0.6-1.1 s; quiver about 4.5 Hz | two springs, not one: a soft rise, then a stiff spring with drag and friction from the first moment at rest (P-31) |
 | Pickup | pop scale 1.3 then 0, 150-250 ms; pitch climbs on a streak | P-09, P-11 |
 | Damage flash | white or tint for 1-3 frames (≤ 100 ms) | never full screen faster than 3 Hz (P-18); Godot: `modulate` above 1 is the cheap flash, but it multiplies colour so dark pixels stay dark; a flash shader gives true white |
 | Pitch variation | ±5-10% random per play | P-09 |
