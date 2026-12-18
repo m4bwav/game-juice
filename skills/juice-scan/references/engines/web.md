@@ -86,3 +86,4 @@ this.tweens.add({ targets: this.scoreText, scale: 1.3, duration: 70, yoyo: true,
 
 - Many short tweens on a busy scene: use `this.tweens.killTweensOf(target)` before adding a new punch, or punches stack into a wobble.
 - `cameras.main.flash` is full-screen. Cap it at 3 per second and route it through `Juice.flashes`.
+- Phaser 4.3+ (2026-12-10): `TweenChain.remove(tween)` became `removeTween(tween)`; `remove()` now drops the whole chain from the Tween Manager. Camera follow lerp is now framerate independent, so a tuned follow-lag kick may feel different after an upgrade. Phaser 4 npm packages also ship their own agent skills (`node_modules/phaser/skills/tweens/SKILL.md`, `skills/particles/SKILL.md`): read the matching one for the installed version before writing Phaser 4 code.

@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Damage-through-controls toggle (
 - files: references/accessibility.md (settings table)
 - Adds a default-on toggle for the low-health handling effect. Triggers unchanged, so evals were not re-run.
 
+### C-20261218-1 · 2026-12-18 · Phaser 4.3 trap and pointer to Phaser's bundled skills
+- because: R-20261218-1
+- files: ../juice-scan/references/engines/web.md (Web traps)
+- One trap line: the TweenChain rename, framerate-independent follow lerp, and reading Phaser's own `skills/` docs before writing Phaser 4 code. Shared by juice-apply.
+
 ### C-20261211-1 · 2026-12-11 · Level UI sounds as a set (1.7.8)
 - because: technique harvest m1ckc3s-procedural-sounds (procedural-sounds by Mick Cesanek, MIT): UI sounds levelled by their loudest 50 ms window with hovers 6 dB under; sfxwright 0.9.0 added `sfx.py level` for it
 - files: SKILL.md (sfxwright paragraph)
