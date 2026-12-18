@@ -43,6 +43,20 @@ Testing:
 Best sources: vendor changelogs and official engine docs first; DevForum and Phaser forum threads for usage. Noisy: asset-store review pages, tutorial blogs copying old APIs.
 ## Findings log
 
+### R-20261218-1 · 2026-12-18 · Phaser 4.3.0: TweenChain.remove renamed; Phaser ships its own agent skills
+- Summary: Phaser 4.3.0 (10 Dec 2026) renames `TweenChain.remove(tween)` to `removeTween`, `remove()` now removes the whole chain; Timelines wait for their tweens; camera follow lerp is framerate independent; particle emitter fixes and ~2x update speed. The npm package carries official agent skills (`skills/tweens/SKILL.md`, `skills/particles/SKILL.md`, cameras and others), the version-matched source for Phaser 4 API names. The web.md sketches remain Phaser 3 API; not re-checked line by line.
+- Track: subject, tooling
+- Sources: https://github.com/phaserjs/phaser/releases/tag/v4.3.0 ; https://app.unpkg.com/phaser@4.1.0/files/skills/tweens/SKILL.md
+- Magnitude: 0.35 (point to the bundled skills; one breaking rename as a trap)
+- Applied: C-20261218-1 (juice-scan)
+
+### R-20261218-2 · 2026-12-18 · Quiet elsewhere
+- Summary: Godot 4.6 release notes and migration guide show no Tween change (4.7 beta in progress). PrimeTween 1.5.3 on the Asset Store (17 Nov 2026), no API change noted; DOTween and LitMotion no new release found. Tooling: many community `game-feel` skills (gamedev-skills/awesome-gamedev-agent-skills and others) teach techniques; none scans a codebase, so nothing to adopt. Practice and testing: nothing new.
+- Track: subject, tooling, practice, testing
+- Sources: https://godotengine.org/releases/4.6/ ; https://assetstore.unity.com/packages/tools/animation/primetween-252960 ; https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/game-feel
+- Magnitude: 0.1
+- Applied: none
+
 Newest first. `Track` is subject, tooling, practice, or testing. All dates accessed: 2026-10-26. The core juice research (talks, accessibility) lives in [juice-principles' RESEARCH.md](../juice-principles/RESEARCH.md) (its 2026-10-26 entries); this file holds what is specific to this skill.
 
 ### R-20261026-4 · 2026-10-26 · The build-time unverified API claims, checked against primary docs

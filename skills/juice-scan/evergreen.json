@@ -13,9 +13,9 @@
   "source": null,
   "topic": "auditing game codebases for juice: engine detection, feel-moment mapping, engine tween/particle/feedback APIs (Unity, Godot, Roblox, Phaser/PixiJS/GSAP, Pygame)",
   "tier": "moderate",
-  "interval_days": 30,
-  "last_checked": "2026-10-26",
-  "next_due": "2026-11-25",
+  "interval_days": 20.0,
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-09",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -32,12 +32,18 @@
       "m": null,
       "interval_after": 30,
       "note": "created"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.35,
+      "interval_after": 20.0,
+      "note": "Phaser 4.3 TweenChain rename + bundled Phaser agent skills pointer in web.md; rest quiet; cost: searches 4 · fetches 1 · tool calls 14"
     }
   ],
   "counts": {
     "learnings": 1,
     "changes": 1,
-    "research": 0,
+    "research": 1,
     "tests": 1
   },
   "consolidate_every": 25,

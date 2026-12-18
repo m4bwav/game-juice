@@ -13,9 +13,9 @@
   "source": null,
   "topic": "implementing juice in game code: tween/feedback libraries (DOTween, Feel, PrimeTween, Godot Tween, TweenService, GSAP), accessibility settings for motion and flashing",
   "tier": "moderate",
-  "interval_days": 30,
-  "last_checked": "2026-10-26",
-  "next_due": "2026-11-25",
+  "interval_days": 20.0,
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-05",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -32,12 +32,18 @@
       "m": null,
       "interval_after": 30,
       "note": "created"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.35,
+      "interval_after": 20.0,
+      "note": "shared research with juice-scan (Phaser 4.3 trap in web.md); cost: searches 0 · fetches 0 · tool calls 2"
     }
   ],
   "counts": {
     "learnings": 1,
     "changes": 1,
-    "research": 0,
+    "research": 1,
     "tests": 2
   },
   "consolidate_every": 25,

@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261218-1 · 2026-12-18 · Phaser 4.3 trap and pointer to Phaser's bundled skills
+- because: R-20261218-1
+- files: references/engines/web.md (Web traps)
+- One trap line: the TweenChain rename, framerate-independent follow lerp, and reading Phaser's own `skills/` docs before writing Phaser 4 code. Shared by juice-apply.
+
 ### C-20261128-1 · 2026-11-28 · footsteps_no_surface audio finding (1.7.4)
 - because: user request (harvestwright gait-hoof-steps: a mounted RPG's shipped file list shows hoof sets per surface (dirt, grass, stone, water) and per gait (walk, gallop), 8 takes each, plus physics-material surfaces and a gallop animation rate kept within 0.85-1.15; file names and design notes only, read-only, no audio copied, no game named)
 - files: scripts/juice_scan.py (footstep_findings), SKILL.md (audio pass), tests/check_scan.py, tests/fixtures/web-footsteps-flat, tests/fixtures/web-footsteps-surface, tests/fixtures/godot-mount-steps
