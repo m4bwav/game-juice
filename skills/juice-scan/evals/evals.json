@@ -91,6 +91,7 @@
     },
     {
       "id": "action-roblox",
+      "holdout": true,
       "kind": "action",
       "prompt": "Do a juice pass on tests/fixtures/roblox-obby: what should I add and where?",
       "files": [
