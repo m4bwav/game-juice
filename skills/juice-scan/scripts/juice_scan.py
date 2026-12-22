@@ -546,6 +546,7 @@ def scan(root: str, include_vendor: bool = False, max_files: int = 4000, audio: 
     findings += stagger_findings(funcs)
     findings += reduce_motion_findings(texts, funcs, project_flags["reduce_motion_toggle"])
     findings += loop_animation_findings(root, include_vendor)
+    findings += vibrate_findings(root, files)
 
     by_moment: dict[str, int] = {}
     for m in moments:
@@ -842,6 +843,95 @@ def loop_animation_findings(root: str, include_vendor: bool = False) -> list:
                 "ambient animation a reduced-motion override and an in-game 'still' setting that holds a static end "
                 "state (do not remove the element) (P-18, WCAG 2.2.2 and 2.3.3)."),
         "where": loops[:5],
+    }]
+
+
+# --- vibration on iOS (harvestwright: m1ckc3s-project-fathom https://github.com/m1ckc3s/project-fathom tier - 2026-12-22) ---
+VIBRATE_RX = re.compile(r"""\bnav(?:igator)?\s*(?:\?\.|\.)\s*vibrate\s*(?:\?\.)?\s*\(|\bnavigator\s*\[\s*["']vibrate["']\s*\]\s*(?:\?\.)?\s*\(""")
+# Another route to an iOS haptic: a switch made in script, a haptics library or a native bridge. Markup is read by _has_switch_tag.
+IOS_HAPTIC_RX = re.compile(
+    r"""(?:set|toggle)Attribute\(\s*["']switch["']|\.switch\s*=\s*true\b|["']?\bswitch["']?\s*:\s*(?:''|""|true\b)|"""
+    r"""["'](?:@capacitor/haptics|expo-haptics|react-native-haptic-feedback|cordova-plugin-(?:haptic|taptic)[\w-]*|"""
+    r"""ios-haptics|web-haptics)["']|\bHaptics\.(?:impact|notification|selection|vibrate)|"""
+    r"""\bmessageHandlers\W{1,4}(?i:\w{0,40}haptic)""")
+INPUT_TAG_RX = re.compile(r"(?i)<input(?=\s)")
+TAG_MARK_RX = re.compile(r"""["'`<>]|(?<!["'`])[{}]|[{}](?!["'`])""")  # a brace alone in quotes is text
+SWITCH_ATTR_RX = re.compile(r"(?i)\sswitch(?=[\s=/>])(?!\s*\()")  # not the statement switch (x)
+MAX_TAG = 2000
+
+
+def _commented(text: str, i: int) -> bool:
+    """True inside a line that starts with // or an HTML comment. Other comments are not parsed: a wrong guess hides real code."""
+    before = text[max(0, i - MAX_TAG):i]
+    return before[before.rfind("\n") + 1:].lstrip().startswith("//") or before.rfind("<!--") > before.rfind("-->")
+
+
+def _has_switch_tag(text: str) -> bool:
+    """True when an <input> tag has an attribute named switch. Quoted values and JSX braces are skipped, tags are capped."""
+    pos = 0
+    while True:
+        m = INPUT_TAG_RX.search(text, pos)
+        if not m:
+            return False
+        quote, depth, bare, last = "", 0, [], m.end()
+        pos = stop = min(m.end() + MAX_TAG, len(text))
+        for t in TAG_MARK_RX.finditer(text, m.end(), stop):
+            c = t.group(0)
+            if quote:
+                if c == quote:
+                    quote, last = "", t.end()
+                continue
+            if not depth:
+                bare.append(text[last:t.start()])
+                last = t.end()
+            if c in "\"'`":
+                if not depth:
+                    quote = c
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth, last = max(0, depth - 1), t.end()
+            elif not depth:  # > ends the tag; < starts another one, so this was not a tag
+                pos = t.start()
+                if c == ">" and SWITCH_ATTR_RX.search("\"".join(bare) + ">") and not _commented(text, m.start()):
+                    return True
+                break
+
+
+def _package_files(root: str, files) -> list:
+    """package.json of the root and of every folder between it and a scanned file."""
+    dirs = {root}
+    for path in files:
+        d = os.path.dirname(path)
+        while d not in dirs and len(d) > len(root):
+            dirs.add(d)
+            d = os.path.dirname(d)
+    return [p for p in (os.path.join(d, "package.json") for d in dirs) if os.path.isfile(p)]
+
+
+def vibrate_findings(root: str, files) -> list:
+    """vibrate_silent_on_ios: navigator.vibrate is the page's only haptic, and iPhone and iPad browsers do not have it."""
+    where = []
+    if any(IOS_HAPTIC_RX.search(_read(p)) for p in _package_files(root, files)):
+        return []
+    for path in files:
+        if LANG_BY_EXT[os.path.splitext(path)[1].lower()] != "js":
+            continue
+        text = _read(path)  # the whole page: a switch sits in the markup, not in a script
+        if _has_switch_tag(text) or any(not _commented(text, m.start()) for m in IOS_HAPTIC_RX.finditer(text)):
+            return []
+        for i, line in enumerate(text.splitlines(), 1):
+            if VIBRATE_RX.search(line) and not line.lstrip().startswith(("//", "* ")):
+                where.append(f"{os.path.relpath(path, root)}:{i}".replace(os.sep, "/"))
+    if not where:
+        return []
+    return [{
+        "id": "vibrate_silent_on_ios", "severity": "low",
+        "why": ("navigator.vibrate is the only haptic, and Safari on iPhone and iPad does not have it, so those players "
+                "feel nothing. Buttons can tick there through a real <input type=checkbox switch> laid over them (see "
+                "Haptics in the web reference); hits and deaths cannot, so check that sound and motion carry them "
+                "(P-06, P-18)."),
+        "where": where[:8],
     }]
 
 

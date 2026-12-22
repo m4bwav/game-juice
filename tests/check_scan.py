@@ -57,6 +57,8 @@ EXPECT = {
     "web-reduce-applied": ("web", [], []),
     "web-loop-glow": ("web", [], ["looping_animation_no_reduce"]),
     "web-loop-glow-still": ("web", [], []),
+    "web-vibrate-only": ("web", [], ["vibrate_silent_on_ios"]),
+    "web-vibrate-switch": ("web", [], []),
     "web-audio-arena": ("web", [("attack", "index.html", "enemyShoot")], []),
     "web-audio-tuned": ("web", [("attack", "index.html", "enemyShoot")], []),
     "godot-thruster": ("godot", [], []),
@@ -89,14 +91,16 @@ EXPECT_FINDING_ABSENT = {"unity-wave-hero": ["hit_stop_ignores_hit_rate", "anim_
                          "web-reduce-applied": ["reduce_motion_not_applied", "no_shake_toggle"],
                          "web-reduce-menu-only": ["no_shake_toggle"],
                          "web-dice-stagger": ["batch_resolve_without_stagger"],
-                         "web-loop-glow-still": ["looping_animation_no_reduce"]}
+                         "web-loop-glow-still": ["looping_animation_no_reduce"],
+                         "web-vibrate-switch": ["vibrate_silent_on_ios"]}
 # The fixtures from before 1.4.0 must not gain any of the newer findings.
 for _old in ("godot-platformer", "roblox-obby", "phaser-shooter", "pygame-dodge", "unity-brawler", "web-platformer",
              "unity-deckbuilder", "godot-wave-hero", "unity-wave-hero"):
     EXPECT_FINDING_ABSENT.setdefault(_old, [])
     EXPECT_FINDING_ABSENT[_old] = EXPECT_FINDING_ABSENT[_old] + ["streak_without_pitch_ladder", "no_near_miss",
                                                                  "no_graze_margin", "reduce_motion_not_applied",
-                                                                 "batch_resolve_without_stagger", "looping_animation_no_reduce"]
+                                                                 "batch_resolve_without_stagger", "looping_animation_no_reduce",
+                                                                 "vibrate_silent_on_ios"]
 # The numbers behind a finding: (fixture, finding id, key, expected value).
 EXPECT_NUMBERS = [("godot-wave-hero", "hit_stop_ignores_hit_rate", "freeze_s", 0.12),
                   ("godot-wave-hero", "hit_stop_ignores_hit_rate", "gap_s", 0.2),
@@ -137,6 +141,70 @@ def check_rate_rules() -> list:
     if js.hitstop_scales_with_rate("await get_tree().create_timer(hit_stop_time).timeout"):
         problems.append("create_timer must not count as a rate")
     return problems
+
+
+def check_vibrate_rules() -> list:
+    """vibrate_silent_on_ios on small projects written here: what must fire, what must not, and that odd input stays fast."""
+    import importlib.util
+    import tempfile
+    import time
+    spec = importlib.util.spec_from_file_location("juice_scan", SCAN)
+    js = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(js)
+    call = "\nfunction h(){navigator.vibrate(5)}\n"
+    cases = [  # name, files, should fire
+        ("i<input is a comparison", {"a.js": "for(i=0;i<input.length;i++){\n  switch (k){case 1:}\n}" + call}, True),
+        ("i <input with spaces", {"a.js": "if (i <input && ok) switch (k) {}\nx=a>b" + call}, True),
+        ("switch tag in a line comment", {"a.js": "// TODO: <input type=checkbox switch> for iOS" + call}, True),
+        ("switch tag in an HTML comment", {"index.html": "<!-- <input type=checkbox switch> --><script>" + call + "</script>"}, True),
+        ("switch inside a quoted value", {"index.html": "<input class='a switch b'><script>" + call + "</script>"}, True),
+        ("call after a URL", {"a.js": "const u='https://x.y/z', f=()=>navigator.vibrate(5)"}, True),
+        ("call after a glob string", {"a.js": "const g='src/**/a';" + call + "const e='b*/'"}, True),
+        ("call after a regex ending in /*", {"a.js": "const t=s=>s.replace(/\\/*$/,'');" + call + "/* end */"}, True),
+        ("call after accept=image/*", {"index.html": "<input type=file accept=image/*><script>" + call + "/* end */</script>"}, True),
+        ("call after url(//)", {"a.js": "const c=`url(//cdn.x/a.png)`; navigator.vibrate(5)"}, True),
+        ("call after a nested template", {"a.js": "const a=`x${b?`// ${c}`:''}`; navigator.vibrate(5)"}, True),
+        ("call after a quote in a regex", {"a.js": "s.replace(/'/g,'//cdn.x/y'); navigator.vibrate(5)"}, True),
+        ("call after a block comment", {"a.js": "/* tap */ navigator.vibrate(5)"}, True),
+        ("inline handler", {"index.html": '<button onclick="navigator.vibrate(5)">Go</button>'}, True),
+        ("switch tag", {"index.html": "<INPUT type=checkbox SWITCH><script>" + call + "</script>"}, False),
+        ("switch tag touching text", {"index.html": "<label>Sound<input type=\"checkbox\" switch></label><script>" + call + "</script>"}, False),
+        ("switch tag after a bracket", {"index.html": "Sound (on)<input type=checkbox switch><script>" + call + "</script>"}, False),
+        ("JSX switch tag touching text", {"B.jsx": "const B=()=><label>Sound<input type='checkbox' switch/></label>;" + call}, False),
+        ("JSX arrow before the attribute", {"B.jsx": "const B=()=><input type='checkbox' onChange={()=>go()} switch/>;" + call}, False),
+        ("JSX quoted brace", {"B.jsx": "const B=()=><input title={'{'} type='checkbox' switch/>;" + call}, False),
+        ("doc comment line", {"a.js": "/**\n * navigator.vibrate(5)\n */\nlet x;"}, False),
+        ("commented line", {"a.js": "  // navigator.vibrate(5)\nlet x;"}, False),
+        ("React Native library", {"package.json": '{"dependencies":{"react-native-haptic-feedback":"2"}}', "a.js": call}, False),
+        ("nested package.json", {"app/package.json": '{"dependencies":{"@capacitor/haptics":"7"}}', "app/src/a.js": call}, False),
+        ("native bridge", {"a.js": "window.webkit.messageHandlers.haptic.postMessage('light');" + call}, False),
+    ]
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, (name, sources, want) in enumerate(cases):
+            files = []
+            for rel, text in sources.items():
+                path = os.path.join(tmp, str(n), *rel.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+                if not rel.endswith(".json"):
+                    files.append(path)
+            if bool(js.vibrate_findings(os.path.join(tmp, str(n)), files)) != want:
+                problems.append(f"{name}: should {'fire' if want else 'stay quiet'}")
+    for name, text in (("unclosed tags", "<input " * 20000), ("comparisons", "for(i=0;i<input.length;i++)x+=i;" * 20000),
+                       ("odd quotes", "<input a='x " * 20000), ("open braces", "<input {" * 20000),
+                       ("open comments", "/* <!-- " * 20000),
+                       ("quoted attributes", "<input " + 'data-a="switch" ' * 100000 + ">"),
+                       ("commented tags", "<!-- <input type=checkbox switch> " * 20000)):
+        start = time.perf_counter()
+        js._has_switch_tag(text)
+        took = time.perf_counter() - start
+        if took > 5:
+            problems.append(f"{name}: {took:.1f} s")
+    return problems
+
+
 # Functions and folders that must never be reported: predicates, tests, editor-only tools.
 EXPECT_ABSENT = {"unity-deckbuilder": ["HasPendingDamageReveal", "TakeDamage_ReducesHp", "OnImportButtonPressed"]}
 
@@ -205,6 +273,12 @@ def main() -> int:
         print("FAIL rate rules: " + "; ".join(rule_problems))
     else:
         print("ok   rate rules: hit-stop share and gap, clip speed sync, unit conversion")
+    vibrate_problems = check_vibrate_rules()
+    if vibrate_problems:
+        failures += 1
+        print("FAIL vibrate rules: " + "; ".join(vibrate_problems))
+    else:
+        print("ok   vibrate rules: comparisons, comments, tags, bridges, odd input stays fast")
     print("PASS" if not failures else f"{failures} FAILED")
     return 1 if failures else 0
 
