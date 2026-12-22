@@ -1,0 +1,11 @@
+<!doctype html>
+<title>Vibrate, with a native switch over the button</title>
+<div class="wrap"><button id="go">Go</button><input type="checkbox" switch class="tap-haptic" tabindex="-1" aria-hidden="true"></div>
+<script>
+function hitPlayer() {
+  hp -= 1;
+  navigator.vibrate?.(30);
+}
+let hp = 3;
+document.getElementById('go').addEventListener('click', hitPlayer);
+</script>

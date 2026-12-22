@@ -57,6 +57,8 @@ EXPECT = {
     "web-reduce-applied": ("web", [], []),
     "web-loop-glow": ("web", [], ["looping_animation_no_reduce"]),
     "web-loop-glow-still": ("web", [], []),
+    "web-vibrate-only": ("web", [], ["vibrate_silent_on_ios"]),
+    "web-vibrate-switch": ("web", [], []),
     "web-audio-arena": ("web", [("attack", "index.html", "enemyShoot")], []),
     "web-audio-tuned": ("web", [("attack", "index.html", "enemyShoot")], []),
     "godot-thruster": ("godot", [], []),
@@ -89,14 +91,16 @@ EXPECT_FINDING_ABSENT = {"unity-wave-hero": ["hit_stop_ignores_hit_rate", "anim_
                          "web-reduce-applied": ["reduce_motion_not_applied", "no_shake_toggle"],
                          "web-reduce-menu-only": ["no_shake_toggle"],
                          "web-dice-stagger": ["batch_resolve_without_stagger"],
-                         "web-loop-glow-still": ["looping_animation_no_reduce"]}
+                         "web-loop-glow-still": ["looping_animation_no_reduce"],
+                         "web-vibrate-switch": ["vibrate_silent_on_ios"]}
 # The fixtures from before 1.4.0 must not gain any of the newer findings.
 for _old in ("godot-platformer", "roblox-obby", "phaser-shooter", "pygame-dodge", "unity-brawler", "web-platformer",
              "unity-deckbuilder", "godot-wave-hero", "unity-wave-hero"):
     EXPECT_FINDING_ABSENT.setdefault(_old, [])
     EXPECT_FINDING_ABSENT[_old] = EXPECT_FINDING_ABSENT[_old] + ["streak_without_pitch_ladder", "no_near_miss",
                                                                  "no_graze_margin", "reduce_motion_not_applied",
-                                                                 "batch_resolve_without_stagger", "looping_animation_no_reduce"]
+                                                                 "batch_resolve_without_stagger", "looping_animation_no_reduce",
+                                                                 "vibrate_silent_on_ios"]
 # The numbers behind a finding: (fixture, finding id, key, expected value).
 EXPECT_NUMBERS = [("godot-wave-hero", "hit_stop_ignores_hit_rate", "freeze_s", 0.12),
                   ("godot-wave-hero", "hit_stop_ignores_hit_rate", "gap_s", 0.2),

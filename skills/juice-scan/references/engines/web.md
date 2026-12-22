@@ -16,6 +16,7 @@ export const Juice = {
   reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   hitStop: true,
   flashes: true,
+  haptics: true,
   shake() { return this.reduceMotion ? 0 : this.shakeScale; },
 };
 ```
@@ -80,7 +81,40 @@ this.tweens.add({ targets: this.scoreText, scale: 1.3, duration: 70, yoyo: true,
 
 ## Haptics
 
-`navigator.vibrate?.(30)` on mobile, or a gamepad: `navigator.getGamepads()[0]?.vibrationActuator?.playEffect('dual-rumble', { duration: 80, strongMagnitude: 0.6, weakMagnitude: 0.3 })`. Feature-detect both.
+`navigator.vibrate?.(30)` on Android Chrome, or a gamepad: `navigator.getGamepads()[0]?.vibrationActuator?.playEffect('dual-rumble', { duration: 80, strongMagnitude: 0.6, weakMagnitude: 0.3 })`. Feature-detect both.
+
+<!-- harvestwright: m1ckc3s-project-fathom https://github.com/m1ckc3s/project-fathom tier - 2026-12-22 -->
+**iPhone and iPad have no vibrate call.** Safari never shipped it, and every browser there is WebKit by default, so `navigator.vibrate?.()` is silent. Firefox for Android returns `true` and does nothing. What iOS 18 and later does have: a finger tap on a native `<input type="checkbox" switch>` makes the system play one tick. Since iOS 26.5 a scripted `click()` no longer does (R-20261222-1). So lay a real, invisible switch over the button and let the finger hit it:
+
+```js
+// wrap: position: relative, exactly the button's size, holding only the button
+export function tapHaptic(wrap, button) {
+  const iosTap = !('vibrate' in navigator) && 'switch' in HTMLInputElement.prototype
+    && matchMedia('(pointer: coarse)').matches;
+  if (!iosTap) {
+    button.addEventListener('click', () => { if (Juice.haptics) navigator.vibrate?.(12); });
+    return;
+  }
+  const tick = document.createElement('input');
+  tick.type = 'checkbox';
+  tick.setAttribute('switch', '');
+  tick.className = 'tap-haptic';
+  tick.tabIndex = -1;                        // keyboard and VoiceOver keep the real button
+  tick.setAttribute('aria-hidden', 'true');
+  tick.addEventListener('click', () => button.click());
+  wrap.append(tick);
+}
+```
+```css
+.tap-haptic { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; clip-path: inset(0 round 999px); }
+.haptics-off .tap-haptic, button:disabled ~ .tap-haptic { display: none; }
+.wrap:active button { transform: scale(0.96); }
+```
+- Match the `clip-path` radius to the button. It is the only rounding that cut the hit area exactly in Chromium, Firefox and WebKit; `overflow: hidden` with `border-radius` on the parent left every corner tappable in Chromium and WebKit.
+- The finger is on the switch, so `button:active` never matches. Hang the press squash on the wrapper.
+- Listen for `click`, not `change`: a slide across the switch can skip `change`.
+- Taps only, on release. Hold-to-fire, drag and joystick controls need `pointerdown`, which the overlay swallows; leave those alone.
+- One fixed tick, no patterns. A hit, a death or a combo cannot buzz an iPhone from a web page, so never suggest that; put the weight in sound and motion there (P-06, P-18). A game wrapped as a native app can call the wrapper's haptics plugin instead.
 
 ## Web traps
 

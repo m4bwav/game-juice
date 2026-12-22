@@ -546,6 +546,7 @@ def scan(root: str, include_vendor: bool = False, max_files: int = 4000, audio: 
     findings += stagger_findings(funcs)
     findings += reduce_motion_findings(texts, funcs, project_flags["reduce_motion_toggle"])
     findings += loop_animation_findings(root, include_vendor)
+    findings += vibrate_findings(root, files)
 
     by_moment: dict[str, int] = {}
     for m in moments:
@@ -842,6 +843,42 @@ def loop_animation_findings(root: str, include_vendor: bool = False) -> list:
                 "ambient animation a reduced-motion override and an in-game 'still' setting that holds a static end "
                 "state (do not remove the element) (P-18, WCAG 2.2.2 and 2.3.3)."),
         "where": loops[:5],
+    }]
+
+
+# --- vibration on iOS (harvestwright: m1ckc3s-project-fathom https://github.com/m1ckc3s/project-fathom tier - 2026-12-22) ---
+VIBRATE_RX = re.compile(r"""\bnavigator\s*(?:\?\.|\.)\s*vibrate\s*(?:\?\.)?\s*\(|\bnavigator\s*\[\s*["']vibrate["']\s*\]\s*(?:\?\.)?\s*\(""")
+# A native switch (an attribute named switch, not the word inside a quoted value) or a library or native bridge for haptics.
+IOS_HAPTIC_RX = re.compile(
+    r"""<input\b(?:[^>"']|"[^"]*"|'[^']*')*?\sswitch(?=[\s=/>])|setAttribute\(\s*["']switch["']|\.switch\s*=\s*true\b|"""
+    r"""["'](?:@capacitor/haptics|expo-haptics|cordova-plugin-(?:haptic|taptic)[\w-]*|ios-haptics|web-haptics)["']|"""
+    r"""\bHaptics\.(?:impact|notification|selection|vibrate)""")
+
+
+def vibrate_findings(root: str, files) -> list:
+    """vibrate_silent_on_ios: navigator.vibrate is the page's only haptic, and iPhone and iPad browsers do not have it."""
+    where = []
+    manifest = os.path.join(root, "package.json")
+    if os.path.isfile(manifest) and IOS_HAPTIC_RX.search(_read(manifest)):
+        return []
+    for path in files:
+        if LANG_BY_EXT[os.path.splitext(path)[1].lower()] != "js":
+            continue
+        text = _read(path)  # the whole page: a switch sits in the markup, not in a script
+        if IOS_HAPTIC_RX.search(text):
+            return []
+        for i, line in enumerate(text.splitlines(), 1):
+            if VIBRATE_RX.search(line) and not line.lstrip().startswith(("//", "*", "/*")):
+                where.append(f"{os.path.relpath(path, root)}:{i}".replace(os.sep, "/"))
+    if not where:
+        return []
+    return [{
+        "id": "vibrate_silent_on_ios", "severity": "low",
+        "why": ("navigator.vibrate is the only haptic, and Safari on iPhone and iPad does not have it, so those players "
+                "feel nothing. Buttons can tick there through a real <input type=checkbox switch> laid over them (see "
+                "Haptics in the web reference); hits and deaths cannot, so check that sound and motion carry them "
+                "(P-06, P-18)."),
+        "where": where[:8],
     }]
 
 
