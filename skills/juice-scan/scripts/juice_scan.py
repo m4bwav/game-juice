@@ -847,10 +847,10 @@ def loop_animation_findings(root: str, include_vendor: bool = False) -> list:
 
 
 # --- vibration on iOS (harvestwright: m1ckc3s-project-fathom https://github.com/m1ckc3s/project-fathom tier - 2026-12-22) ---
-VIBRATE_RX = re.compile(r"""\bnavigator\s*(?:\?\.|\.)\s*vibrate\s*(?:\?\.)?\s*\(|\bnavigator\s*\[\s*["']vibrate["']\s*\]\s*(?:\?\.)?\s*\(""")
+VIBRATE_RX = re.compile(r"""\bnav(?:igator)?\s*(?:\?\.|\.)\s*vibrate\s*(?:\?\.)?\s*\(|\bnavigator\s*\[\s*["']vibrate["']\s*\]\s*(?:\?\.)?\s*\(""")
 # A native switch (an attribute named switch, not the word inside a quoted value) or a library or native bridge for haptics.
 IOS_HAPTIC_RX = re.compile(
-    r"""<input\b(?:[^>"']|"[^"]*"|'[^']*')*?\sswitch(?=[\s=/>])|setAttribute\(\s*["']switch["']|\.switch\s*=\s*true\b|"""
+    r"""(?i:<input\b(?:[^>"']|"[^"]*"|'[^']*')*?\sswitch(?=[\s=/>]))|(?:set|toggle)Attribute\(\s*["']switch["']|\.switch\s*=\s*true\b|["']?\bswitch["']?\s*:\s*(?:''|""|true\b)|"""
     r"""["'](?:@capacitor/haptics|expo-haptics|cordova-plugin-(?:haptic|taptic)[\w-]*|ios-haptics|web-haptics)["']|"""
     r"""\bHaptics\.(?:impact|notification|selection|vibrate)""")
 

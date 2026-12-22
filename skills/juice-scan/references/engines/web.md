@@ -108,10 +108,9 @@ export function tapHaptic(wrap, button) {
 ```css
 .tap-haptic { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; clip-path: inset(0 round 999px); }
 .haptics-off .tap-haptic, button:disabled ~ .tap-haptic { display: none; }
-.wrap:active button { transform: scale(0.96); }
 ```
 - Match the `clip-path` radius to the button. It is the only rounding that cut the hit area exactly in Chromium, Firefox and WebKit; `overflow: hidden` with `border-radius` on the parent left every corner tappable in Chromium and WebKit.
-- The finger is on the switch, so `button:active` never matches. Hang the press squash on the wrapper.
+- The finger is on the switch, so `button:active` no longer matches. Start the press squash on the wrapper's `pointerdown` (it bubbles up from the switch) and end it on `pointerup`, `pointercancel` and `pointerleave`.
 - Listen for `click`, not `change`: a slide across the switch can skip `change`.
 - Taps only, on release. Hold-to-fire, drag and joystick controls need `pointerdown`, which the overlay swallows; leave those alone.
 - One fixed tick, no patterns. A hit, a death or a combo cannot buzz an iPhone from a web page, so never suggest that; put the weight in sound and motion there (P-06, P-18). A game wrapped as a native app can call the wrapper's haptics plugin instead.
