@@ -160,11 +160,21 @@ def check_vibrate_rules() -> list:
         ("switch inside a quoted value", {"index.html": "<input class='a switch b'><script>" + call + "</script>"}, True),
         ("call after a URL", {"a.js": "const u='https://x.y/z', f=()=>navigator.vibrate(5)"}, True),
         ("call after a glob string", {"a.js": "const g='src/**/a';" + call + "const e='b*/'"}, True),
+        ("call after a regex ending in /*", {"a.js": "const t=s=>s.replace(/\\/*$/,'');" + call + "/* end */"}, True),
+        ("call after accept=image/*", {"index.html": "<input type=file accept=image/*><script>" + call + "/* end */</script>"}, True),
+        ("call after url(//)", {"a.js": "const c=`url(//cdn.x/a.png)`; navigator.vibrate(5)"}, True),
+        ("call after a nested template", {"a.js": "const a=`x${b?`// ${c}`:''}`; navigator.vibrate(5)"}, True),
+        ("call after a quote in a regex", {"a.js": "s.replace(/'/g,'//cdn.x/y'); navigator.vibrate(5)"}, True),
+        ("call after a block comment", {"a.js": "/* tap */ navigator.vibrate(5)"}, True),
         ("inline handler", {"index.html": '<button onclick="navigator.vibrate(5)">Go</button>'}, True),
         ("switch tag", {"index.html": "<INPUT type=checkbox SWITCH><script>" + call + "</script>"}, False),
-        ("JSX arrow before the attribute", {"B.jsx": "const B=()=><input onChange={()=>go()} switch/>;" + call}, False),
-        ("trailing comment", {"a.js": "let x = 1; // navigator.vibrate(5)"}, False),
-        ("block comment", {"a.js": "/*\n navigator.vibrate(5)\n*/\nlet x;"}, False),
+        ("switch tag touching text", {"index.html": "<label>Sound<input type=\"checkbox\" switch></label><script>" + call + "</script>"}, False),
+        ("switch tag after a bracket", {"index.html": "Sound (on)<input type=checkbox switch><script>" + call + "</script>"}, False),
+        ("JSX switch tag touching text", {"B.jsx": "const B=()=><label>Sound<input type='checkbox' switch/></label>;" + call}, False),
+        ("JSX arrow before the attribute", {"B.jsx": "const B=()=><input type='checkbox' onChange={()=>go()} switch/>;" + call}, False),
+        ("JSX quoted brace", {"B.jsx": "const B=()=><input title={'{'} type='checkbox' switch/>;" + call}, False),
+        ("doc comment line", {"a.js": "/**\n * navigator.vibrate(5)\n */\nlet x;"}, False),
+        ("commented line", {"a.js": "  // navigator.vibrate(5)\nlet x;"}, False),
         ("React Native library", {"package.json": '{"dependencies":{"react-native-haptic-feedback":"2"}}', "a.js": call}, False),
         ("nested package.json", {"app/package.json": '{"dependencies":{"@capacitor/haptics":"7"}}', "app/src/a.js": call}, False),
         ("native bridge", {"a.js": "window.webkit.messageHandlers.haptic.postMessage('light');" + call}, False),
@@ -185,14 +195,13 @@ def check_vibrate_rules() -> list:
     for name, text in (("unclosed tags", "<input " * 20000), ("comparisons", "for(i=0;i<input.length;i++)x+=i;" * 20000),
                        ("odd quotes", "<input a='x " * 20000), ("open braces", "<input {" * 20000),
                        ("open comments", "/* <!-- " * 20000),
-                       ("quoted attributes", "<input " + 'data-a="switch" ' * 100000 + ">"), ("escaped quotes", '\\"' * 40000 + "`")):
+                       ("quoted attributes", "<input " + 'data-a="switch" ' * 100000 + ">"),
+                       ("commented tags", "<!-- <input type=checkbox switch> " * 20000)):
         start = time.perf_counter()
-        js._has_switch_tag(js._blank_comments(text))
+        js._has_switch_tag(text)
         took = time.perf_counter() - start
         if took > 5:
             problems.append(f"{name}: {took:.1f} s")
-    if js._blank_comments("a // b\n/* c\nd */ e").count("\n") != 2:
-        problems.append("blanked comments must keep the line count")
     return problems
 
 

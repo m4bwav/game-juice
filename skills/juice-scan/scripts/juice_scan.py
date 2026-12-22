@@ -854,47 +854,16 @@ IOS_HAPTIC_RX = re.compile(
     r"""["'](?:@capacitor/haptics|expo-haptics|react-native-haptic-feedback|cordova-plugin-(?:haptic|taptic)[\w-]*|"""
     r"""ios-haptics|web-haptics)["']|\bHaptics\.(?:impact|notification|selection|vibrate)|"""
     r"""\bmessageHandlers\W{1,4}(?i:\w{0,40}haptic)""")
-INPUT_TAG_RX = re.compile(r"(?i)(?<![\w)\]])<input(?=\s)")  # not the comparison i<input
-TAG_MARK_RX = re.compile(r"""["'`{}<>]""")
+INPUT_TAG_RX = re.compile(r"(?i)<input(?=\s)")
+TAG_MARK_RX = re.compile(r"""["'`<>]|(?<!["'`])[{}]|[{}](?!["'`])""")  # a brace alone in quotes is text
 SWITCH_ATTR_RX = re.compile(r"(?i)\sswitch(?=[\s=/>])(?!\s*\()")  # not the statement switch (x)
 MAX_TAG = 2000
-COMMENT_OR_QUOTE_RX = re.compile(r"""["'`]|(?<![:=\\])//|/\*|<!--""")  # not the // of a URL
-QUOTED_RX = {'"': re.compile(r'"(?:\\.|[^"\\\n])*"'), "'": re.compile(r"'(?:\\.|[^'\\\n])*'"),
-             "`": re.compile(r"`(?:\\.|[^`\\])*`", re.S)}
 
 
-def _blank_comments(text: str) -> str:
-    """The text with //, /* */ and <!-- --> comments blanked, quoted text kept and line numbers unchanged. Linear time."""
-    parts, pos, kept, dead = [], 0, 0, {}  # dead: a mark that has no partner before this position
-    while True:
-        m = COMMENT_OR_QUOTE_RX.search(text, pos)
-        if not m:
-            break
-        i, mark = m.start(), m.group(0)
-        pos = m.end()
-        if i < dead.get(mark, 0):
-            continue
-        if mark in QUOTED_RX:
-            q = QUOTED_RX[mark].match(text, i)
-            if q:
-                pos = q.end()
-            else:
-                line_end = text.find("\n", i) if mark != "`" else -1
-                dead[mark] = line_end if line_end >= 0 else len(text)
-            continue
-        if mark == "//":
-            end = text.find("\n", i)
-            end = len(text) if end < 0 else end
-        else:
-            close = "*/" if mark == "/*" else "-->"
-            end = text.find(close, pos)
-            if end < 0:
-                dead[mark] = len(text)
-                continue
-            end += len(close)
-        parts += [text[kept:i], " ", "\n" * text.count("\n", i, end)]
-        pos = kept = end
-    return "".join(parts) + text[kept:]
+def _commented(text: str, i: int) -> bool:
+    """True inside a line that starts with // or an HTML comment. Other comments are not parsed: a wrong guess hides real code."""
+    before = text[max(0, i - MAX_TAG):i]
+    return before[before.rfind("\n") + 1:].lstrip().startswith("//") or before.rfind("<!--") > before.rfind("-->")
 
 
 def _has_switch_tag(text: str) -> bool:
@@ -924,7 +893,7 @@ def _has_switch_tag(text: str) -> bool:
                 depth, last = max(0, depth - 1), t.end()
             elif not depth:  # > ends the tag; < starts another one, so this was not a tag
                 pos = t.start()
-                if c == ">" and SWITCH_ATTR_RX.search("\"".join(bare) + ">"):
+                if c == ">" and SWITCH_ATTR_RX.search("\"".join(bare) + ">") and not _commented(text, m.start()):
                     return True
                 break
 
@@ -948,11 +917,11 @@ def vibrate_findings(root: str, files) -> list:
     for path in files:
         if LANG_BY_EXT[os.path.splitext(path)[1].lower()] != "js":
             continue
-        text = _blank_comments(_read(path))  # the whole page: a switch sits in the markup, not in a script
-        if IOS_HAPTIC_RX.search(text) or _has_switch_tag(text):
+        text = _read(path)  # the whole page: a switch sits in the markup, not in a script
+        if _has_switch_tag(text) or any(not _commented(text, m.start()) for m in IOS_HAPTIC_RX.finditer(text)):
             return []
         for i, line in enumerate(text.splitlines(), 1):
-            if VIBRATE_RX.search(line):
+            if VIBRATE_RX.search(line) and not line.lstrip().startswith(("//", "* ")):
                 where.append(f"{os.path.relpath(path, root)}:{i}".replace(os.sep, "/"))
     if not where:
         return []
