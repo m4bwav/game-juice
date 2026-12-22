@@ -4,6 +4,21 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261215-2 · 2026-12-15 · The streak pitch ladder climbs by the key's scale steps when music plays (1.8.0)
+- because: off-key repeats read as dissonance (Jacobsen, How to maintain immersion, A Sound Effect, 2018, https://www.asoundeffect.com/blog/sound-design-guides/)
+- files: references/principles.md (streak pitch ladder)
+- From A in A minor, semitone steps put 2 of 4 steps off the key; scale steps put none off it. Text only.
+
+### C-20261215-1 · 2026-12-15 · P-31 two springs for a stiff pop (1.8.0)
+- because: technique harvest xikhar-papercraft (xikhar/papercraft, MIT, measured in threewright's recipe test)
+- files: references/principles.md (P-31, Parameter starting points row "Pop into place")
+- New principle and starting values for a stiff overshoot-and-shiver. Triggers unchanged, so evals were not re-run.
+
+### C-20261214-1 · 2026-12-14 · P-28: ration barks by time (1.8.0)
+- because: technique harvest realms-underfoot-goblin (method only)
+- files: references/principles.md (P-28)
+- Silence by rank after each line, a cap on passing remarks and a busy gate, with simulated numbers. Triggers unchanged, so evals were not re-run.
+
 ### C-20261128-3 · 2026-11-28 · Leading vehicle camera and slide-driven tyre mark rows (1.7.6)
 - because: harvest: mrdoob/Starter-Kit-Racing (id mrdoob-starter-kit-racing; MIT, parameters paraphrased, nothing copied)
 - files: references/principles.md (parameter table)

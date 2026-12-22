@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261222-1 · 2026-12-22 · Web haptics that reach iPhones; vibrate_silent_on_ios finding (1.8.0)
+- because: R-20261222-1; harvest of m1ckc3s/project-fathom (no licence, idea only)
+- files: references/engines/web.md (Settings hook, Haptics), scripts/juice_scan.py (vibrate_findings), SKILL.md (findings list), RESEARCH.md, tests/check_scan.py, tests/fixtures/web-vibrate-only, tests/fixtures/web-vibrate-switch
+- The web reference shows a native switch laid over a button, the one way a web page can tick on iOS, with its limits. The scanner flags a game whose only haptic is navigator.vibrate. Triggers unchanged, so evals were not re-run.
+
 ### C-20261218-1 · 2026-12-18 · Phaser 4.3 trap and pointer to Phaser's bundled skills
 - because: R-20261218-1
 - files: references/engines/web.md (Web traps)
