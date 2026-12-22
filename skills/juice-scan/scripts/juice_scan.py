@@ -848,27 +848,111 @@ def loop_animation_findings(root: str, include_vendor: bool = False) -> list:
 
 # --- vibration on iOS (harvestwright: m1ckc3s-project-fathom https://github.com/m1ckc3s/project-fathom tier - 2026-12-22) ---
 VIBRATE_RX = re.compile(r"""\bnav(?:igator)?\s*(?:\?\.|\.)\s*vibrate\s*(?:\?\.)?\s*\(|\bnavigator\s*\[\s*["']vibrate["']\s*\]\s*(?:\?\.)?\s*\(""")
-# A native switch (an attribute named switch, not the word inside a quoted value) or a library or native bridge for haptics.
+# Another route to an iOS haptic: a switch made in script, a haptics library or a native bridge. Markup is read by _has_switch_tag.
 IOS_HAPTIC_RX = re.compile(
-    r"""(?i:<input\b(?:[^>"']|"[^"]*"|'[^']*')*?\sswitch(?=[\s=/>]))|(?:set|toggle)Attribute\(\s*["']switch["']|\.switch\s*=\s*true\b|["']?\bswitch["']?\s*:\s*(?:''|""|true\b)|"""
-    r"""["'](?:@capacitor/haptics|expo-haptics|cordova-plugin-(?:haptic|taptic)[\w-]*|ios-haptics|web-haptics)["']|"""
-    r"""\bHaptics\.(?:impact|notification|selection|vibrate)""")
+    r"""(?:set|toggle)Attribute\(\s*["']switch["']|\.switch\s*=\s*true\b|["']?\bswitch["']?\s*:\s*(?:''|""|true\b)|"""
+    r"""["'](?:@capacitor/haptics|expo-haptics|react-native-haptic-feedback|cordova-plugin-(?:haptic|taptic)[\w-]*|"""
+    r"""ios-haptics|web-haptics)["']|\bHaptics\.(?:impact|notification|selection|vibrate)|"""
+    r"""\bmessageHandlers\W{1,4}(?i:\w{0,40}haptic)""")
+INPUT_TAG_RX = re.compile(r"(?i)(?<![\w)\]])<input(?=\s)")  # not the comparison i<input
+TAG_MARK_RX = re.compile(r"""["'`{}<>]""")
+SWITCH_ATTR_RX = re.compile(r"(?i)\sswitch(?=[\s=/>])(?!\s*\()")  # not the statement switch (x)
+MAX_TAG = 2000
+COMMENT_OR_QUOTE_RX = re.compile(r"""["'`]|(?<![:=\\])//|/\*|<!--""")  # not the // of a URL
+QUOTED_RX = {'"': re.compile(r'"(?:\\.|[^"\\\n])*"'), "'": re.compile(r"'(?:\\.|[^'\\\n])*'"),
+             "`": re.compile(r"`(?:\\.|[^`\\])*`", re.S)}
+
+
+def _blank_comments(text: str) -> str:
+    """The text with //, /* */ and <!-- --> comments blanked, quoted text kept and line numbers unchanged. Linear time."""
+    parts, pos, kept, dead = [], 0, 0, {}  # dead: a mark that has no partner before this position
+    while True:
+        m = COMMENT_OR_QUOTE_RX.search(text, pos)
+        if not m:
+            break
+        i, mark = m.start(), m.group(0)
+        pos = m.end()
+        if i < dead.get(mark, 0):
+            continue
+        if mark in QUOTED_RX:
+            q = QUOTED_RX[mark].match(text, i)
+            if q:
+                pos = q.end()
+            else:
+                line_end = text.find("\n", i) if mark != "`" else -1
+                dead[mark] = line_end if line_end >= 0 else len(text)
+            continue
+        if mark == "//":
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+        else:
+            close = "*/" if mark == "/*" else "-->"
+            end = text.find(close, pos)
+            if end < 0:
+                dead[mark] = len(text)
+                continue
+            end += len(close)
+        parts += [text[kept:i], " ", "\n" * text.count("\n", i, end)]
+        pos = kept = end
+    return "".join(parts) + text[kept:]
+
+
+def _has_switch_tag(text: str) -> bool:
+    """True when an <input> tag has an attribute named switch. Quoted values and JSX braces are skipped, tags are capped."""
+    pos = 0
+    while True:
+        m = INPUT_TAG_RX.search(text, pos)
+        if not m:
+            return False
+        quote, depth, bare, last = "", 0, [], m.end()
+        pos = stop = min(m.end() + MAX_TAG, len(text))
+        for t in TAG_MARK_RX.finditer(text, m.end(), stop):
+            c = t.group(0)
+            if quote:
+                if c == quote:
+                    quote, last = "", t.end()
+                continue
+            if not depth:
+                bare.append(text[last:t.start()])
+                last = t.end()
+            if c in "\"'`":
+                if not depth:
+                    quote = c
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth, last = max(0, depth - 1), t.end()
+            elif not depth:  # > ends the tag; < starts another one, so this was not a tag
+                pos = t.start()
+                if c == ">" and SWITCH_ATTR_RX.search("\"".join(bare) + ">"):
+                    return True
+                break
+
+
+def _package_files(root: str, files) -> list:
+    """package.json of the root and of every folder between it and a scanned file."""
+    dirs = {root}
+    for path in files:
+        d = os.path.dirname(path)
+        while d not in dirs and len(d) > len(root):
+            dirs.add(d)
+            d = os.path.dirname(d)
+    return [p for p in (os.path.join(d, "package.json") for d in dirs) if os.path.isfile(p)]
 
 
 def vibrate_findings(root: str, files) -> list:
     """vibrate_silent_on_ios: navigator.vibrate is the page's only haptic, and iPhone and iPad browsers do not have it."""
     where = []
-    manifest = os.path.join(root, "package.json")
-    if os.path.isfile(manifest) and IOS_HAPTIC_RX.search(_read(manifest)):
+    if any(IOS_HAPTIC_RX.search(_read(p)) for p in _package_files(root, files)):
         return []
     for path in files:
         if LANG_BY_EXT[os.path.splitext(path)[1].lower()] != "js":
             continue
-        text = _read(path)  # the whole page: a switch sits in the markup, not in a script
-        if IOS_HAPTIC_RX.search(text):
+        text = _blank_comments(_read(path))  # the whole page: a switch sits in the markup, not in a script
+        if IOS_HAPTIC_RX.search(text) or _has_switch_tag(text):
             return []
         for i, line in enumerate(text.splitlines(), 1):
-            if VIBRATE_RX.search(line) and not line.lstrip().startswith(("//", "*", "/*")):
+            if VIBRATE_RX.search(line):
                 where.append(f"{os.path.relpath(path, root)}:{i}".replace(os.sep, "/"))
     if not where:
         return []

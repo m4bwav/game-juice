@@ -141,6 +141,61 @@ def check_rate_rules() -> list:
     if js.hitstop_scales_with_rate("await get_tree().create_timer(hit_stop_time).timeout"):
         problems.append("create_timer must not count as a rate")
     return problems
+
+
+def check_vibrate_rules() -> list:
+    """vibrate_silent_on_ios on small projects written here: what must fire, what must not, and that odd input stays fast."""
+    import importlib.util
+    import tempfile
+    import time
+    spec = importlib.util.spec_from_file_location("juice_scan", SCAN)
+    js = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(js)
+    call = "\nfunction h(){navigator.vibrate(5)}\n"
+    cases = [  # name, files, should fire
+        ("i<input is a comparison", {"a.js": "for(i=0;i<input.length;i++){\n  switch (k){case 1:}\n}" + call}, True),
+        ("i <input with spaces", {"a.js": "if (i <input && ok) switch (k) {}\nx=a>b" + call}, True),
+        ("switch tag in a line comment", {"a.js": "// TODO: <input type=checkbox switch> for iOS" + call}, True),
+        ("switch tag in an HTML comment", {"index.html": "<!-- <input type=checkbox switch> --><script>" + call + "</script>"}, True),
+        ("switch inside a quoted value", {"index.html": "<input class='a switch b'><script>" + call + "</script>"}, True),
+        ("call after a URL", {"a.js": "const u='https://x.y/z', f=()=>navigator.vibrate(5)"}, True),
+        ("call after a glob string", {"a.js": "const g='src/**/a';" + call + "const e='b*/'"}, True),
+        ("inline handler", {"index.html": '<button onclick="navigator.vibrate(5)">Go</button>'}, True),
+        ("switch tag", {"index.html": "<INPUT type=checkbox SWITCH><script>" + call + "</script>"}, False),
+        ("JSX arrow before the attribute", {"B.jsx": "const B=()=><input onChange={()=>go()} switch/>;" + call}, False),
+        ("trailing comment", {"a.js": "let x = 1; // navigator.vibrate(5)"}, False),
+        ("block comment", {"a.js": "/*\n navigator.vibrate(5)\n*/\nlet x;"}, False),
+        ("React Native library", {"package.json": '{"dependencies":{"react-native-haptic-feedback":"2"}}', "a.js": call}, False),
+        ("nested package.json", {"app/package.json": '{"dependencies":{"@capacitor/haptics":"7"}}', "app/src/a.js": call}, False),
+        ("native bridge", {"a.js": "window.webkit.messageHandlers.haptic.postMessage('light');" + call}, False),
+    ]
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, (name, sources, want) in enumerate(cases):
+            files = []
+            for rel, text in sources.items():
+                path = os.path.join(tmp, str(n), *rel.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+                if not rel.endswith(".json"):
+                    files.append(path)
+            if bool(js.vibrate_findings(os.path.join(tmp, str(n)), files)) != want:
+                problems.append(f"{name}: should {'fire' if want else 'stay quiet'}")
+    for name, text in (("unclosed tags", "<input " * 20000), ("comparisons", "for(i=0;i<input.length;i++)x+=i;" * 20000),
+                       ("odd quotes", "<input a='x " * 20000), ("open braces", "<input {" * 20000),
+                       ("open comments", "/* <!-- " * 20000),
+                       ("quoted attributes", "<input " + 'data-a="switch" ' * 100000 + ">"), ("escaped quotes", '\\"' * 40000 + "`")):
+        start = time.perf_counter()
+        js._has_switch_tag(js._blank_comments(text))
+        took = time.perf_counter() - start
+        if took > 5:
+            problems.append(f"{name}: {took:.1f} s")
+    if js._blank_comments("a // b\n/* c\nd */ e").count("\n") != 2:
+        problems.append("blanked comments must keep the line count")
+    return problems
+
+
 # Functions and folders that must never be reported: predicates, tests, editor-only tools.
 EXPECT_ABSENT = {"unity-deckbuilder": ["HasPendingDamageReveal", "TakeDamage_ReducesHp", "OnImportButtonPressed"]}
 
@@ -209,6 +264,12 @@ def main() -> int:
         print("FAIL rate rules: " + "; ".join(rule_problems))
     else:
         print("ok   rate rules: hit-stop share and gap, clip speed sync, unit conversion")
+    vibrate_problems = check_vibrate_rules()
+    if vibrate_problems:
+        failures += 1
+        print("FAIL vibrate rules: " + "; ".join(vibrate_problems))
+    else:
+        print("ok   vibrate rules: comparisons, comments, tags, bridges, odd input stays fast")
     print("PASS" if not failures else f"{failures} FAILED")
     return 1 if failures else 0
 
