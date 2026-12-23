@@ -117,6 +117,16 @@ export function tapHaptic(wrap, button) {
 
 ## Web traps
 
+- **One AudioContext for the whole game** (`audio_context_per_sound`). A play function that makes its own `new AudioContext()` works in a short test and then goes quiet: desktop Chrome and Edge ran 50 at once, and sound 51 was silent with no error (R-20261223-1). Each new context also starts late, so the hit is heard after it is seen. Closing it when the sound ends cures the silence, not the lateness. Keep one, first asked for in a tap or key handler:
+
+```js
+let ac;
+export function audio() {
+  ac ??= new AudioContext();
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+```
 - Many short tweens on a busy scene: use `this.tweens.killTweensOf(target)` before adding a new punch, or punches stack into a wobble.
 - `cameras.main.flash` is full-screen. Cap it at 3 per second and route it through `Juice.flashes`.
 - Phaser 4.3+ (2026-12-10): `TweenChain.remove(tween)` became `removeTween(tween)`; `remove()` now drops the whole chain from the Tween Manager. Camera follow lerp is now framerate independent, so a tuned follow-lag kick may feel different after an upgrade. Phaser 4 npm packages also ship their own agent skills (`node_modules/phaser/skills/tweens/SKILL.md`, `skills/particles/SKILL.md`): read the matching one for the installed version before writing Phaser 4 code.

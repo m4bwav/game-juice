@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- harvestwright: webaudio-procedural-sounds-lesson9 https://www.youtube.com/watch?v=yfscQFZcGIc tier - 2026-12-23 -->
+<html>
+<head><meta charset="utf-8"><title>The same runner on one AudioContext, and two uses that are fine</title></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+let shared = null;
+
+function audio() {
+  if (!shared) shared = new (window.AudioContext || window.webkitAudioContext)();
+  if (shared.state === 'suspended') shared.resume();
+  return shared;
+}
+
+// const ac = new AudioContext(); osc.start(); the old way
+function playCoin() {
+  const ac = audio();
+  const osc = ac.createOscillator();
+  osc.connect(ac.destination);
+  osc.start();
+  osc.stop(ac.currentTime + 0.1);
+}
+
+function playDoor() {
+  shared ??= new AudioContext();
+  const osc = shared.createOscillator();
+  osc.connect(shared.destination);
+  osc.start();
+  osc.stop(shared.currentTime + 0.1);
+}
+
+// Made for one sound and closed after it: it starts late, but it does not use up the limit.
+function playFanfare() {
+  const ac = new AudioContext();
+  const osc = ac.createOscillator();
+  osc.connect(ac.destination);
+  osc.onended = () => ac.close();
+  osc.start();
+  osc.stop(0.5);
+}
+
+function makeSounds() {
+  const ac = new AudioContext();
+  const sounds = {};
+  sounds.hop = () => {
+    const osc = ac.createOscillator();
+    osc.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.1);
+  };
+  return sounds;
+}
+</script>
+</body>
+</html>

@@ -18,6 +18,8 @@ is a lead to read, not a verdict.
 from __future__ import annotations
 
 import argparse
+import bisect
+import itertools
 import json
 import os
 import re
@@ -1012,7 +1014,205 @@ def audio_scan(texts, funcs) -> dict:
             "where": [w for _, w in volumes[:8]],
         })
     findings += footstep_findings(texts, funcs)
+    findings += context_findings(texts)
     return {"plays": plays[:60], "volumes": sorted(set(vals)), "findings": findings}
+
+
+# --- one AudioContext per sound (harvestwright: webaudio-procedural-sounds-lesson9
+# https://www.youtube.com/watch?v=yfscQFZcGIc tier - 2026-12-23) ---
+JS_TEXT_RX = re.compile(r"""//[^\n]*|"[^"\\\n]*"|'[^'\\\n]*'|/\*|["'`]""")
+JS_REST_RX = {k: re.compile(v, re.S) for k, v in {  # what follows an opener; group 1 is empty when it never ends
+    "/*": r".*?(\*/|\Z)", '"': r"""[^"\\\n]*(?:\\.[^"\\\n]*)*("?)""", "'": r"""[^'\\\n]*(?:\\.[^'\\\n]*)*('?)""",
+    "`": r"[^`\\]*(?:\\.[^`\\]*)*(`?)"}.items()}
+CTX_NAME = r"(?:(?:window|globalThis|self)\s*\.\s*)?(?:webkit)?AudioContext\b"
+CTX_ALIAS_RX = re.compile(r"([\w$]+)\s*(?::[^=]*)?(?<![=!<>])=(?![=>])")
+# const getCtx = () => new AudioContext(): a maker with no body of its own.
+SHORT_MAKER_RX = re.compile(r"([\w$]+)\s*(?::[^=]*)?=\s*\([^(){}]*\)\s*(?::[^={}]*)?=>\s*\(?\s*$")
+JS_FUNC_HEAD_RX = re.compile(r"=>\s*$|\bfunction\b[^{}]*\)[^(){}]*$|^\s*(?:(?:async|static|public|private|protected|override|get)\s+)*"
+                             r"(?!(?:if|for|while|switch|catch|with|return)\b)#?[\w$]+\s*(?:<[^<>]*>\s*)?\([^{}]*\)\s*(?::[^{}=]*)?$")
+JS_HEAD_NAME_RX = [re.compile(r"\bfunction\s*\*?\s*([\w$]+)"),
+                   re.compile(r"([\w$.#]+)\s*(?::[^=(]*)?[:=]\s*(?:[\w$.]+\(\s*)?(?:async\s*)?(?:function\b|\([^{}]*|[\w$]+\s*=>)"),
+                   re.compile(r"([\w$#]+)\s*(?:<[^<>]*>\s*)?\([^{}]*\)[^(){}]*$")]
+PAREN_RX = re.compile("[()]")
+PARAMS_END_RX = re.compile(r"\s*(?:=>|:|\{)")
+# "(): {ok: boolean} {": the first brace opens a return type, not the body.
+TYPE_HEAD_RX = re.compile(r"\)\s*:(?:[^(){}=;]*[<|&,])?\s*$")
+TYPE_TAIL_RX = re.compile(r"[\w\s$<>|&\[\],.]*(?:=>\s*)?\{")
+# A callback that runs inside the call it is passed to, or on the spot, still belongs to the function around it.
+INLINE_CALLBACK_RX = re.compile(r"(?:^\s*[(!]|(?:\.(?:forEach|map|then|finally)|\bset(?:Timeout|Interval))\s*\()\s*(?:async\s*)?(?:function\b[^{}]*|\([^{}]*|[\w$]+\s*=>\s*)$")
+ONE_TIME_HEAD_RX = re.compile(r"\b(?:useMemo|useRef|useState|useEffect|once|memoize)\s*\(")
+SETUP_NAME_RX = re.compile(r"(?i)^(?:constructor$|init|setup|set_up|unlock|enable|boot|load|preload|ensure|prepare|start_?(?:game|audio|music|bgm|engine)|"
+                           r"start$|create$|main$|window\.on_?load$)")
+SOUND_START_RX = re.compile(r"\.\s*(?:start|noteOn)\s*\(")
+ASSIGN_TAIL_RX = re.compile(r"(?:\b(const|let|var)\s+)?([\w$.#]+)\s*(?::[^=;]*)?(\|\|=|\?\?=|(?<![=!<>])=)\s*([^=;]*)$")
+
+
+def _js_mask(text: str) -> str:
+    """Comments and quoted text blanked, line breaks and positions kept. An opener with no end stays as it is, and the
+    stretch searched for that end is not searched again for the same opener."""
+    out, done, searched = [], 0, {}
+    m = JS_TEXT_RX.search(text)
+    while m:
+        opener, end = m.group(0), m.end()
+        if opener in JS_REST_RX:
+            end = 0
+            if m.start() >= searched.get(opener, 0):
+                rest = JS_REST_RX[opener].match(text, m.end())
+                end = rest.end() if rest.group(1) else 0
+                searched[opener] = rest.end()
+        if end:
+            out += [text[done:m.start()], "\n".join([" " * len(s) for s in text[m.start():end].split("\n")])]
+            done = end
+        m = JS_TEXT_RX.search(text, end or m.end())
+    return "".join(out) + text[done:]
+
+
+def _js_blocks(src: str) -> list:
+    """(start, end, header, index of the function around it or -1) of every function body, in order of its opening brace."""
+    # A header is pre + src[last:]; pre is what stands before braces in its parameters or return type. seg: end of the last token.
+    out, stack, pre, last, seg = [], [], "", 0, 0
+    for m in re.finditer(r"[{};]", src):
+        c, at = m.group(0), m.start()
+        if stack and stack[-1][1] is None or src.count("(", seg, at) != src.count(")", seg, at):
+            for p in PAREN_RX.finditer(src, seg, at):
+                if p.group(0) == "(":
+                    stack.append((p.start(), None, pre, last))
+                elif stack and stack[-1][1] is None:
+                    start, _, before, since = stack.pop()
+                    if start < seg and PARAMS_END_RX.match(src, p.end()):
+                        pre, last = (before + src[max(since, start - 400):start + 1])[-400:], p.start()
+        if c == "{":
+            head = pre + src[max(last, at - 400):at]
+            stack.append((at + 1, (")" in head or "=>" in head) and bool(JS_FUNC_HEAD_RX.search(head)), head, 0))
+        pre, last, seg = "", at + 1, at + 1
+        while c == "}" and stack:
+            start, is_func, head, _ = stack.pop()
+            if is_func is None:
+                continue  # a parenthesis with no end, from a regular expression
+            if ":" in head and TYPE_HEAD_RX.search(head) and TYPE_TAIL_RX.match(src, at + 1):
+                pre = head[-400:] + "T"
+            elif is_func:
+                out.append((start, at, head))
+            break
+    tree, open_ones = [], []
+    for start, end, head in sorted(out):
+        while open_ones and tree[open_ones[-1]][1] <= start:
+            open_ones.pop()
+        tree.append((start, end, head, open_ones[-1] if open_ones else -1))
+        open_ones.append(len(tree) - 1)
+    return tree
+
+
+def _ctx_names(src: str) -> str:
+    """A pattern for AudioContext and every variable the file stores the class in (const AC = window.AudioContext || ...)."""
+    names = set()
+    for m in re.finditer(CTX_NAME, src):
+        head = src[max(0, m.start() - 160):m.start()]
+        head = head[max(head.rfind(c) for c in ";{}") + 1:]
+        a = None if re.search(r"\bnew\b", head) else CTX_ALIAS_RX.search(head.rstrip())
+        if a:
+            names.add(a.group(1))
+    return "|".join([CTX_NAME] + [r"(?:[\w$]+\.)?(?<![\w$])" + re.escape(a) + r"(?![\w$])" for a in sorted(names)])
+
+
+def _js_name(head: str) -> str:
+    return next((m.group(1) for m in (rx.search(head) for rx in JS_HEAD_NAME_RX) if m), "")
+
+
+def _around(blocks: list, at: int) -> int:
+    """Index of the function around a position, or -1."""
+    i = bisect.bisect_left(blocks, (at + 1,)) - 1
+    while i >= 0 and (at >= blocks[i][1] or INLINE_CALLBACK_RX.search(blocks[i][2])):
+        i = blocks[i][3]
+    return i
+
+
+def _first_tap(src: str, blocks: list, name: str, body: str) -> bool:
+    """A handler that takes itself off, and is put on only by code that runs once: a drag puts its handler on every time."""
+    word = r"EventListener\s*\([^()]*(?<![\w$])" + re.escape(name) + r"(?![\w$])"
+    if not name or "removeEventListener" not in body or not re.search(r"\bremove" + word, body):
+        return False
+    on = [_around(blocks, m.start()) for m in re.finditer(r"\badd" + word, src)]
+    return bool(on) and all(i < 0 or SETUP_NAME_RX.search(_js_name(blocks[i][2])) for i in on)
+
+
+def _leaks_context(src: str, blocks: list, at: int, ctor: str):
+    """How the function around position `at` uses the context made there: 'sound', 'factory' or None, with its name."""
+    short = SHORT_MAKER_RX.search(src[max(0, at - 160):at])
+    if short:
+        return "factory", short.group(1)
+    i = _around(blocks, at)
+    if i < 0:
+        return None, ""
+    start, end, head, up = blocks[i]
+    name = _js_name(head)
+    while not name and up >= 0:  # a nameless callback goes by the function around it
+        name, up = _js_name(blocks[up][2]), blocks[up][3]
+    if ONE_TIME_HEAD_RX.search(head) or SETUP_NAME_RX.search(_js_name(head).split(".")[-1]) or re.match(r"[^;]{0,80}\bonce\s*:\s*true", src[end:end + 120]):
+        return None, name
+    own = list(src[start:end])  # without the functions defined in it: those run later, on the same context
+    for s, e, h, _ in itertools.takewhile(lambda b: b[0] < end, itertools.islice(blocks, i + 1, None)):
+        if not INLINE_CALLBACK_RX.search(h):
+            own[s - start:e - start] = " " * (e - s)
+    own = "".join(own)
+    before, after = own[:at - start], own[at - start:]
+    if re.search(r"\.\s*close\s*\(", src[start:end]) or _first_tap(src, blocks, _js_name(head), own):
+        return None, name
+    if re.search(r"\.\s*set\s*\([^(){};]*,\s*$", before[-200:]) and re.search(r"\.\s*(?:has|get)\s*\(", before):
+        return None, name  # put in a Map after a look there
+    if re.search(r"\breturn\s*\(?\s*$", before):
+        return "factory", name
+    m = ASSIGN_TAIL_RX.search(before[max(before.rfind(c) for c in ";{}") + 1:])
+    if m:
+        keyword, var, op, rest = m.groups()
+        word = r"(?<![\w$])" + re.escape(var.split(".")[-1]) + r"(?![\w$])"
+        if op != "=" or re.search(r"\|\||\?\?", rest) or ("?" in rest and not re.search(ctor, rest)):
+            return None, name
+        earlier = before[:before.rfind(m.group(0))]
+        if not keyword and not re.search(r"\b(?:let|var)\s[^;=]*" + word, earlier):
+            if re.search(word, earlier) or re.search(r"\breturn\b", earlier):
+                return None, name  # made only when it is missing
+        elif re.search(r"(?:[\w$.\]]\s*=|\.\s*set\s*\([^(){};]*,)\s*" + word + r"\s*(?:[;,)\n]|$)", after):
+            return None, name  # kept somewhere for the next call
+        if not SOUND_START_RX.search(after):
+            return ("factory" if re.search(r"\breturn\s+" + word + r"\s*(?:[;}\n]|$)", after) else None), name
+    return ("sound" if SOUND_START_RX.search(after) else None), name
+
+
+def context_findings(texts) -> list:
+    """audio_context_per_sound: a function that plays a sound makes its own AudioContext every time and never closes it."""
+    where = []
+    for rel, text in texts:
+        if LANG_BY_EXT.get(os.path.splitext(rel)[1].lower()) != "js" or "AudioContext" not in text:
+            continue
+        src = _js_mask(text)
+        blocks = _js_blocks(src)
+        names = _ctx_names(src)
+        makers, hits = set(), []
+        for m in itertools.islice(re.finditer(r"\bnew\s*\(?\s*(?:" + names + ")", src), 200):  # a bundle stays fast
+            kind, name = _leaks_context(src, blocks, m.start(), names)
+            if kind == "sound":
+                hits.append((m.start(), name))
+            elif kind == "factory" and name:
+                makers.add(name.split(".")[-1])
+            if len(hits) == 8:
+                break
+        calls = re.finditer(r"(?<![\w$])(?:this\s*\.\s*)?(?:" + "|".join(map(re.escape, sorted(makers))) + r")\s*\(\s*\)(?!\s*\{)", src) if makers else ()
+        for m in itertools.islice(calls, 200):
+            kind, name = _leaks_context(src, blocks, m.start(), names)
+            if kind == "sound":
+                hits.append((m.start(), name))
+        where += [f"{rel}:{text.count(chr(10), 0, at) + 1} {name or '(callback)'}" for at, name in sorted(hits)[:8]]
+    if not where:
+        return []
+    return [{
+        "id": "audio_context_per_sound", "severity": "high",
+        "why": ("A function that plays a sound makes a new AudioContext every time and never closes it. Chrome and Edge run "
+                "about 50 at once on a desktop, for all tabs together; the next ones stay suspended and their sounds are "
+                "silent, with no error. Each new context also starts late, so a hit is heard after it is seen. Make one "
+                "context on the first tap or key, keep it, and start every sound on it (P-09)."),
+        "where": where[:8],
+    }]
 
 
 # --- footsteps (idea: a mounted RPG's hoof sets per gait and surface, harvestwright gait-hoof-steps 2026-11) ---
