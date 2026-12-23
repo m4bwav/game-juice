@@ -1020,7 +1020,10 @@ def audio_scan(texts, funcs) -> dict:
 
 # --- one AudioContext per sound (harvestwright: webaudio-procedural-sounds-lesson9
 # https://www.youtube.com/watch?v=yfscQFZcGIc tier - 2026-12-23) ---
-JS_TEXT_RX = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)
+JS_TEXT_RX = re.compile(r"""//[^\n]*|"[^"\\\n]*"|'[^'\\\n]*'|/\*|["'`]""")
+JS_REST_RX = {k: re.compile(v, re.S) for k, v in {  # what follows an opener; group 1 is empty when it never ends
+    "/*": r".*?(\*/|\Z)", '"': r"""[^"\\\n]*(?:\\.[^"\\\n]*)*("?)""", "'": r"""[^'\\\n]*(?:\\.[^'\\\n]*)*('?)""",
+    "`": r"[^`\\]*(?:\\.[^`\\]*)*(`?)"}.items()}
 CTX_NAME = r"(?:(?:window|globalThis|self)\s*\.\s*)?(?:webkit)?AudioContext\b"
 CTX_ALIAS_RX = re.compile(r"([\w$]+)\s*(?::[^=]*)?(?<![=!<>])=(?![=>])")
 # const getCtx = () => new AudioContext(): a maker with no body of its own.
@@ -1030,8 +1033,13 @@ JS_FUNC_HEAD_RX = re.compile(r"=>\s*$|\bfunction\b[^{}]*\)[^(){}]*$|^\s*(?:(?:as
 JS_HEAD_NAME_RX = [re.compile(r"\bfunction\s*\*?\s*([\w$]+)"),
                    re.compile(r"([\w$.#]+)\s*(?::[^=(]*)?[:=]\s*(?:[\w$.]+\(\s*)?(?:async\s*)?(?:function\b|\([^{}]*|[\w$]+\s*=>)"),
                    re.compile(r"([\w$#]+)\s*(?:<[^<>]*>\s*)?\([^{}]*\)[^(){}]*$")]
-# A callback that runs inside the call it is passed to still belongs to the function around it.
-INLINE_CALLBACK_RX = re.compile(r"(?:\.(?:forEach|map|then|finally)|\bset(?:Timeout|Interval))\s*\(\s*(?:async\s*)?(?:function\b[^{}]*|\([^{}]*|[\w$]+\s*=>\s*)$")
+PAREN_RX = re.compile("[()]")
+PARAMS_END_RX = re.compile(r"\s*(?:=>|:|\{)")
+# "(): {ok: boolean} {": the first brace opens a return type, not the body.
+TYPE_HEAD_RX = re.compile(r"\)\s*:(?:[^(){}=;]*[<|&,])?\s*$")
+TYPE_TAIL_RX = re.compile(r"[\w\s$<>|&\[\],.]*(?:=>\s*)?\{")
+# A callback that runs inside the call it is passed to, or on the spot, still belongs to the function around it.
+INLINE_CALLBACK_RX = re.compile(r"(?:^\s*[(!]|(?:\.(?:forEach|map|then|finally)|\bset(?:Timeout|Interval))\s*\()\s*(?:async\s*)?(?:function\b[^{}]*|\([^{}]*|[\w$]+\s*=>\s*)$")
 ONE_TIME_HEAD_RX = re.compile(r"\b(?:useMemo|useRef|useState|useEffect|once|memoize)\s*\(")
 SETUP_NAME_RX = re.compile(r"(?i)^(?:constructor$|init|setup|set_up|unlock|enable|boot|load|preload|ensure|prepare|start_?(?:game|audio|music|bgm|engine)|"
                            r"start$|create$|main$|window\.on_?load$)")
@@ -1040,22 +1048,52 @@ ASSIGN_TAIL_RX = re.compile(r"(?:\b(const|let|var)\s+)?([\w$.#]+)\s*(?::[^=;]*)?
 
 
 def _js_mask(text: str) -> str:
-    """Comments and quoted text blanked, line breaks and positions kept."""
-    return JS_TEXT_RX.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    """Comments and quoted text blanked, line breaks and positions kept. An opener with no end stays as it is, and the
+    stretch searched for that end is not searched again for the same opener."""
+    out, done, searched = [], 0, {}
+    m = JS_TEXT_RX.search(text)
+    while m:
+        opener, end = m.group(0), m.end()
+        if opener in JS_REST_RX:
+            end = 0
+            if m.start() >= searched.get(opener, 0):
+                rest = JS_REST_RX[opener].match(text, m.end())
+                end = rest.end() if rest.group(1) else 0
+                searched[opener] = rest.end()
+        if end:
+            out += [text[done:m.start()], "\n".join([" " * len(s) for s in text[m.start():end].split("\n")])]
+            done = end
+        m = JS_TEXT_RX.search(text, end or m.end())
+    return "".join(out) + text[done:]
 
 
 def _js_blocks(src: str) -> list:
     """(start, end, header, index of the function around it or -1) of every function body, in order of its opening brace."""
-    out, stack, last = [], [], 0
+    # A header is pre + src[last:]; pre is what stands before braces in its parameters or return type. seg: end of the last token.
+    out, stack, pre, last, seg = [], [], "", 0, 0
     for m in re.finditer(r"[{};]", src):
-        if m.group(0) == "{":
-            head = src[max(last, m.start() - 400):m.start()]
-            stack.append((m.end(), head if JS_FUNC_HEAD_RX.search(head) else None))
-        elif m.group(0) == "}" and stack:
-            start, head = stack.pop()
-            if head is not None:
-                out.append((start, m.start(), head))
-        last = m.end()
+        c, at = m.group(0), m.start()
+        if stack and stack[-1][1] is None or src.count("(", seg, at) != src.count(")", seg, at):
+            for p in PAREN_RX.finditer(src, seg, at):
+                if p.group(0) == "(":
+                    stack.append((p.start(), None, pre, last))
+                elif stack and stack[-1][1] is None:
+                    start, _, before, since = stack.pop()
+                    if start < seg and PARAMS_END_RX.match(src, p.end()):
+                        pre, last = (before + src[max(since, start - 400):start + 1])[-400:], p.start()
+        if c == "{":
+            head = pre + src[max(last, at - 400):at]
+            stack.append((at + 1, (")" in head or "=>" in head) and bool(JS_FUNC_HEAD_RX.search(head)), head, 0))
+        pre, last, seg = "", at + 1, at + 1
+        while c == "}" and stack:
+            start, is_func, head, _ = stack.pop()
+            if is_func is None:
+                continue  # a parenthesis with no end, from a regular expression
+            if ":" in head and TYPE_HEAD_RX.search(head) and TYPE_TAIL_RX.match(src, at + 1):
+                pre = head[-400:] + "T"
+            elif is_func:
+                out.append((start, at, head))
+            break
     tree, open_ones = [], []
     for start, end, head in sorted(out):
         while open_ones and tree[open_ones[-1]][1] <= start:
@@ -1081,14 +1119,29 @@ def _js_name(head: str) -> str:
     return next((m.group(1) for m in (rx.search(head) for rx in JS_HEAD_NAME_RX) if m), "")
 
 
+def _around(blocks: list, at: int) -> int:
+    """Index of the function around a position, or -1."""
+    i = bisect.bisect_left(blocks, (at + 1,)) - 1
+    while i >= 0 and (at >= blocks[i][1] or INLINE_CALLBACK_RX.search(blocks[i][2])):
+        i = blocks[i][3]
+    return i
+
+
+def _first_tap(src: str, blocks: list, name: str, body: str) -> bool:
+    """A handler that takes itself off, and is put on only by code that runs once: a drag puts its handler on every time."""
+    word = r"EventListener\s*\([^()]*(?<![\w$])" + re.escape(name) + r"(?![\w$])"
+    if not name or "removeEventListener" not in body or not re.search(r"\bremove" + word, body):
+        return False
+    on = [_around(blocks, m.start()) for m in re.finditer(r"\badd" + word, src)]
+    return bool(on) and all(i < 0 or SETUP_NAME_RX.search(_js_name(blocks[i][2])) for i in on)
+
+
 def _leaks_context(src: str, blocks: list, at: int, ctor: str):
     """How the function around position `at` uses the context made there: 'sound', 'factory' or None, with its name."""
     short = SHORT_MAKER_RX.search(src[max(0, at - 160):at])
     if short:
         return "factory", short.group(1)
-    i = bisect.bisect_right(blocks, (at, len(src) + 1)) - 1
-    while i >= 0 and (at >= blocks[i][1] or INLINE_CALLBACK_RX.search(blocks[i][2])):
-        i = blocks[i][3]
+    i = _around(blocks, at)
     if i < 0:
         return None, ""
     start, end, head, up = blocks[i]
@@ -1103,8 +1156,10 @@ def _leaks_context(src: str, blocks: list, at: int, ctor: str):
             own[s - start:e - start] = " " * (e - s)
     own = "".join(own)
     before, after = own[:at - start], own[at - start:]
-    if re.search(r"\.\s*close\s*\(", src[start:end]):
+    if re.search(r"\.\s*close\s*\(", src[start:end]) or _first_tap(src, blocks, _js_name(head), own):
         return None, name
+    if re.search(r"\.\s*set\s*\([^(){};]*,\s*$", before[-200:]) and re.search(r"\.\s*(?:has|get)\s*\(", before):
+        return None, name  # put in a Map after a look there
     if re.search(r"\breturn\s*\(?\s*$", before):
         return "factory", name
     m = ASSIGN_TAIL_RX.search(before[max(before.rfind(c) for c in ";{}") + 1:])
@@ -1117,7 +1172,7 @@ def _leaks_context(src: str, blocks: list, at: int, ctor: str):
         if not keyword and not re.search(r"\b(?:let|var)\s[^;=]*" + word, earlier):
             if re.search(word, earlier) or re.search(r"\breturn\b", earlier):
                 return None, name  # made only when it is missing
-        elif re.search(r"[\w$.\]]\s*=\s*" + word + r"\s*(?:[;,)\n]|$)", after):
+        elif re.search(r"(?:[\w$.\]]\s*=|\.\s*set\s*\([^(){};]*,)\s*" + word + r"\s*(?:[;,)\n]|$)", after):
             return None, name  # kept somewhere for the next call
         if not SOUND_START_RX.search(after):
             return ("factory" if re.search(r"\breturn\s+" + word + r"\s*(?:[;}\n]|$)", after) else None), name

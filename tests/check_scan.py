@@ -230,7 +230,17 @@ def check_context_rules() -> list:
              "function hit() { let c; try { c = new AudioContext(); } catch (e) { return; } S }",
              "const get = () => { return new AudioContext(); };\nfunction hit() { const c = get(); S }",
              "function hit() { const c = new AudioContext(); setTimeout(() => { S }, 5); }",
-             "btn.addEventListener('click', () => { const c = new AudioContext(); S });"]
+             "btn.addEventListener('click', () => { const c = new AudioContext(); S });",
+             "function down() { addEventListener('pointerup', up); }\naddEventListener('pointerdown', down);\n"
+             "function up() { removeEventListener('pointerup', up); const c = new AudioContext(); S }"]
+    named = ["function hit(k, o = {}) { const c = new AudioContext(); S }",  # braces in the head: found, and under its own name
+             "const hit = ({ freq }) => { const c = new AudioContext(); S };",
+             "class A { hit({ freq = 440, env: { a } = {} } = {}) { const c = new AudioContext(); S } }",
+             "function hit(): {ok: boolean} { const c = new AudioContext(); S }",
+             "const hit = async (o: { f?: number }): Promise<{ ok: boolean }> => { const c = new AudioContext(); S };",
+             "function hit(): Promise<void> { const c = new AudioContext(); S }\ninterface B { n: number }",
+             "function hit(o) { if (ok({ o })) { const c = new AudioContext(); S } }",
+             "function hit() { (async () => { const c = new AudioContext(); S })(); }"]
     fine = ["const c = new AudioContext(); function hit() { S }",
             "function hit() { S }\nconst c = new AudioContext();",
             "let c; function hit() { c = c || new AudioContext(); S }",
@@ -242,13 +252,23 @@ def check_context_rules() -> list:
             "function render() { const c = new OfflineAudioContext(1, 1, 44100); S }",
             "function hit() { const t = 'new AudioContext()'; S }",
             "addEventListener('click', () => { const c = new AudioContext(); S }, { once: true });",
+            "const initAudio = ({ freq }) => { const c = new AudioContext(); S };",
+            "function hit() { if (!m.has(1)) m.set(1, new AudioContext()); const c = m.get(1); S }",
+            "function hit() { let c = m.get(1); if (!c) { c = new AudioContext(); m.set(1, c); } S }",
+            "function tap() { removeEventListener('click', tap); const c = new AudioContext(); S }\naddEventListener('click', tap);",
+            "(() => { const tap = () => { off.removeEventListener('click', tap); const c = new AudioContext(); S };\n"
+            "off.addEventListener('click', tap); })();",
             "", "}}}", "`", "=>{new AudioContext()"]
     bad = [f"should be flagged: {x}" for x in leaks if not js.context_findings([("a.ts", x.replace("S", s, 1))])]
     bad += [f"should not be flagged: {x}" for x in fine if js.context_findings([("a.ts", x.replace("S", s, 1))])]
-    t0 = time.perf_counter()
-    js.context_findings([("a.js", ("function f(){if(!k)k=new AudioContext();" + s + "}") * 5000)])
-    if time.perf_counter() - t0 > 10:
-        bad.append("a large bundle takes over 10 s")
+    bad += [f"should be flagged as hit: {x}" for x in named
+            if [f["where"] for f in js.context_findings([("a.ts", x.replace("S", s, 1))])] != [["a.ts:1 hit"]]]
+    for label, code in (("a large bundle", ("function f(){if(!k)k=new AudioContext();" + s + "}") * 5000),
+                        ("quotes and comments that never end", "`'\"/* {" * 32000 + "new AudioContext(")):
+        t0 = time.process_time()
+        js.context_findings([("a.js", code)])
+        if time.process_time() - t0 > 10:
+            bad.append(label + " takes over 10 s")
     return bad
 
 
