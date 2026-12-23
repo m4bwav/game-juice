@@ -26,7 +26,7 @@ import re
 import sys
 from datetime import datetime
 
-VERSION = "1.8.1"
+VERSION = "1.9.0"
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "Library", "Temp", "Logs", "obj", "bin",
