@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261223-2 · 2026-12-23 · `audio_context_per_sound` finding: web games that fall silent after about 50 sounds (1.9.0)
+- because: R-20261223-1; harvest of Radu Mariescu-Istodor's lesson on procedural game sounds (https://www.youtube.com/watch?v=yfscQFZcGIc, code MIT, idea only)
+- files: scripts/juice_scan.py (context_findings), references/engines/web.md (Web traps), SKILL.md (audio pass), RESEARCH.md, tests/check_scan.py, tests/fixtures/web-audio-context-each, tests/fixtures/web-audio-context-shared
+- With `--audio`, a play function that makes a new AudioContext each time and never closes it is flagged. Chrome and Edge run 50 at once, so the 51st sound is silent with no error. The web reference shows one shared context instead. Triggers unchanged, so evals were not re-run.
+
 ### C-20261223-1 · 2026-12-23 · `juice_scan.py` reports the plugin's version (1.8.1)
 - because: the script said 1.5.2 in every release since, so a saved report did not show which rules it had been checked with
 - files: scripts/juice_scan.py, tests/check_skills.py
