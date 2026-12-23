@@ -122,6 +122,10 @@ def check_json():
         m = json.load(open(manifest, encoding="utf-8"))
         if not re.match(r"^\d+\.\d+\.\d+$", str(m.get("version", ""))):
             problems.append(".claude-plugin/plugin.json: version is not X.Y.Z")
+        script = open(os.path.join(ROOT, "skills", "juice-scan", "scripts", "juice_scan.py"), encoding="utf-8").read()
+        said = re.search(r'(?m)^VERSION = "([^"]+)"', script).group(1)
+        if said != m.get("version"):
+            problems.append(f"skills/juice-scan/scripts/juice_scan.py: VERSION is {said}, the plugin is {m.get('version')}")
     except (OSError, ValueError):
         problems.append(".claude-plugin/plugin.json: missing or unreadable")
 
