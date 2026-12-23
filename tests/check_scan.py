@@ -66,6 +66,8 @@ EXPECT = {
     "web-dice-stagger": ("web", [], []),
     "web-footsteps-flat": ("web", [], []),
     "web-footsteps-surface": ("web", [], []),
+    "web-audio-context-each": ("web", [], []),
+    "web-audio-context-shared": ("web", [], []),
     "godot-mount-steps": ("godot", [("movement", "mount.gd", "_physics_process")], []),
 }
 # (fixture, function) -> the line it starts on in the file.
@@ -80,7 +82,11 @@ EXPECT_AUDIO = {"web-audio-arena": {"audio_no_falloff", "audio_no_headroom"},
                 "godot-thruster": {"audio_loop_restart"},
                 "web-audio-tuned": set(), "web-single-file": set(),
                 "web-footsteps-flat": {"footsteps_no_surface"}, "web-footsteps-surface": set(),
+                "web-audio-context-each": {"audio_context_per_sound"}, "web-audio-context-shared": set(),
                 "godot-mount-steps": {"footsteps_no_surface"}}
+# (fixture, audio finding) -> every place it names.
+EXPECT_WHERE = {("web-audio-context-each", "audio_context_per_sound"):
+                ["index.html:13 playCoin", "index.html:23 playDoor", "index.html:34 playChime"]}
 EXPECT_RISKS = {"unity-brawler": ["shake_per_frame"]}
 # Findings that must not fire: the tuned hero scales its freeze by time since the last hit and sets clip speed.
 EXPECT_FINDING_ABSENT = {"unity-wave-hero": ["hit_stop_ignores_hit_rate", "anim_speed_not_tied_to_move_speed"],
@@ -209,6 +215,43 @@ def check_vibrate_rules() -> list:
 EXPECT_ABSENT = {"unity-deckbuilder": ["HasPendingDamageReveal", "TakeDamage_ReducesHp", "OnImportButtonPressed"]}
 
 
+def check_context_rules() -> list:
+    """audio_context_per_sound on one-liners: S starts a sound on the context c."""
+    import time
+    sys.path.insert(0, os.path.dirname(SCAN))
+    import juice_scan as js
+    s = "const o = c.createOscillator(); o.connect(c.destination); o.start(); o.stop(1);"
+    leaks = ["function hit() { const c = new AudioContext(); S }",
+             "class A { play(n) { if (this.muted) return; const c = new AudioContext(); S } }",
+             "export async function hit(f: number = 440): Promise<void> { const c: AudioContext = new AudioContext(); S }",
+             "const hit = useCallback(() => { const c = new AudioContext(); S }, []);",
+             "const AC = typeof window !== 'undefined' ? window.AudioContext : null;\nfunction hit() { const c = new AC(); S }",
+             "let c; function hit() { c = new AudioContext(); S }",
+             "function hit() { let c; try { c = new AudioContext(); } catch (e) { return; } S }",
+             "const get = () => { return new AudioContext(); };\nfunction hit() { const c = get(); S }",
+             "function hit() { const c = new AudioContext(); setTimeout(() => { S }, 5); }",
+             "btn.addEventListener('click', () => { const c = new AudioContext(); S });"]
+    fine = ["const c = new AudioContext(); function hit() { S }",
+            "function hit() { S }\nconst c = new AudioContext();",
+            "let c; function hit() { c = c || new AudioContext(); S }",
+            "let c, on; function hum() { if (on) return; on = true; c = new AudioContext(); S }",
+            "let k; function get() { if (k) return k; const c = new AudioContext(); k = c; return c; }\nfunction hit() { const c = get(); S }",
+            "function hit() { const c = new AudioContext(); S setTimeout(() => c.close(), 900); }",
+            "function initAudio() { const c = new AudioContext(); S }",
+            "class Engine { constructor() { const c = new AudioContext(); S } }",
+            "function render() { const c = new OfflineAudioContext(1, 1, 44100); S }",
+            "function hit() { const t = 'new AudioContext()'; S }",
+            "addEventListener('click', () => { const c = new AudioContext(); S }, { once: true });",
+            "", "}}}", "`", "=>{new AudioContext()"]
+    bad = [f"should be flagged: {x}" for x in leaks if not js.context_findings([("a.ts", x.replace("S", s, 1))])]
+    bad += [f"should not be flagged: {x}" for x in fine if js.context_findings([("a.ts", x.replace("S", s, 1))])]
+    t0 = time.perf_counter()
+    js.context_findings([("a.js", ("function f(){if(!k)k=new AudioContext();" + s + "}") * 5000)])
+    if time.perf_counter() - t0 > 10:
+        bad.append("a large bundle takes over 10 s")
+    return bad
+
+
 def main() -> int:
     failures = 0
     for name, (engine, moments, findings) in EXPECT.items():
@@ -250,6 +293,10 @@ def main() -> int:
             got_a = {f["id"] for f in json.loads(out_a.stdout).get("audio", {}).get("findings", [])}
             if got_a != EXPECT_AUDIO[name]:
                 problems.append(f"audio findings {sorted(got_a)}, expected {sorted(EXPECT_AUDIO[name])}")
+            for f in json.loads(out_a.stdout).get("audio", {}).get("findings", []):
+                want = EXPECT_WHERE.get((name, f["id"]), f["where"])
+                if f["where"] != want:
+                    problems.append(f"{f['id']} at {f['where']}, expected {want}")
         got_fn = {m["function"] for m in r.get("moments", [])}
         problems += [f"reported excluded function {fn}" for fn in EXPECT_ABSENT.get(name, []) if fn in got_fn]
         for m in r.get("moments", []):
@@ -279,6 +326,12 @@ def main() -> int:
         print("FAIL vibrate rules: " + "; ".join(vibrate_problems))
     else:
         print("ok   vibrate rules: comparisons, comments, tags, bridges, odd input stays fast")
+    context_problems = check_context_rules()
+    if context_problems:
+        failures += 1
+        print("FAIL audio context rules: " + "; ".join(context_problems))
+    else:
+        print("ok   audio context rules: methods, aliases, makers, guards, closed, set-up code, odd input stays fast")
     print("PASS" if not failures else f"{failures} FAILED")
     return 1 if failures else 0
 
