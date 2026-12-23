@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261215-3 · 2026-12-15 · principles: the streak pitch ladder climbs by scale steps over music in a known key (1.8.0)
+- because: off-key repeats read as dissonance (https://www.asoundeffect.com/blog/sound-design-guides/)
+- files: references/principles.md
+- From A in A minor, semitone steps put 2 of 4 steps off the key; scale steps put 0 of 4. Reference text only.
+
 ### C-20261215-2 · 2026-12-15 · The streak pitch ladder climbs by the key's scale steps when music plays (1.8.0)
 - because: off-key repeats read as dissonance (Jacobsen, How to maintain immersion, A Sound Effect, 2018, https://www.asoundeffect.com/blog/sound-design-guides/)
 - files: references/principles.md (streak pitch ladder)
