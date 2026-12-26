@@ -42,7 +42,7 @@ If the sfxwright plugin is present, hand it the hit, pickup and UI events that n
 
 ## Step 4: verify, then record
 
-1. Run the project's own check if it exists: Unity compile check (unity-agent-headless if installed), `godot --headless --check-only --script <file>` or an editor import, roblox-agent-checks (selene, luau-lsp), `npx tsc --noEmit` / `npm run build` / `npx eslint` for web, `python -m py_compile` for Pygame. If nothing can run here, say so and explain how to check it by hand.
+1. Run the project's own check if it exists: Unity compile check (unity-agent-headless if installed), `godot --headless --path . --check-only -s res://<file>` (it does not know autoloads: "Identifier not found" for one of those is no fault, so load the script with `load()` and ask `can_instantiate()` in a `-s` run instead; an editor import prints no script errors), roblox-agent-checks (selene, luau-lsp), `npx tsc --noEmit` / `npm run build` / `npx eslint` for web, `python -m py_compile` for Pygame. If nothing can run here, say so and explain how to check it by hand.
 2. Re-run the scanner on the game. The moment's `feedback` should now list the new channel, and `no_shake_toggle` / `no_hit_stop` should clear where relevant. Quote the before and after.
 3. Append to `juice-changes.md` (create it if missing): date, suggestion ID, files changed, constants added with their values, the toggle, and how to revert (set the toggle off, or the exact lines to remove).
 4. Tell the user what to try in play and which constant to tune first. Feel is confirmed by playing (P-20), not by the diff.
