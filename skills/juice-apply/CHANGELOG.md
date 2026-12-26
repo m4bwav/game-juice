@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261225-1 · 2026-12-25 · Godot's `--check-only` calls good scripts broken (1.9.1)
+- because: measured on Godot 4.7.2 with eight of its official demo projects: 17 of 54 good scripts failed `--check-only` with "Identifier not found", every one through an autoload. The editor import named as the other route printed nothing about broken scripts and exited 0.
+- files: SKILL.md (Step 4), version fields
+- The step says what to make of that message and how to check such a script. <!-- harvestwright: laaielichter-godotwright https://github.com/laaielichter/Godotwright tier - 2026-12-25 -->
+
 ### C-20261218-1 · 2026-12-18 · Phaser 4.3 trap and pointer to Phaser's bundled skills
 - because: R-20261218-1
 - files: ../juice-scan/references/engines/web.md (Web traps)
