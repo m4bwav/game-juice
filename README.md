@@ -23,6 +23,8 @@ claude plugin marketplace add m4bwav/game-juice
 claude plugin install game-juice@game-juice
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/game-juice`.
+
 **Copilot, Codex, Cursor, and other Agent Skills readers**: clone the repository and link each skill folder into your agent's skills folder, `~/.agents/skills` (user-wide) or `.claude/skills` in a game repo:
 
 ```
