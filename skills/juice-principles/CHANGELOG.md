@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261231-2 · 2026-12-31 · principles: P-08 names the rope script (1.11.0)
+- because: the principle's own example, a cape, had no code (juice-apply C-20261231-2)
+- files: references/principles.md
+
 ### C-20261231-1 · 2026-12-31 · principles: a row for blood, paint and tracks that never fade (1.10.0)
 - because: the bullet-hole row caps marks at 16-32, which is about glowing marks; plain ones can stay for ever in one pixel map (juice-apply C-20261231-1 has the numbers)
 - files: references/principles.md

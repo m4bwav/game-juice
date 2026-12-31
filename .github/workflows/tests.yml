@@ -28,3 +28,5 @@ jobs:
         run: python tests/check_countup.py
       - name: paint layer
         run: node tests/check_paint_layer.mjs
+      - name: rope
+        run: node tests/check_rope.mjs

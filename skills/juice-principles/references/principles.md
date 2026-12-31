@@ -22,7 +22,7 @@ Each principle has an ID (`P-xx`) so reports can cite it in a few characters. Th
 
 **P-07 Effects must agree on what happened.** The channels have to say the same thing about mass, material, and force. A deep boom on a weightless sprite reads as wrong, so audit the combined impression rather than each effect alone. *Swink ch. 9 pp. 152, 167-169; Schell Lens #71 pp. 289-290.*
 
-**P-08 Second-order motion makes small input feel rich.** Motion that follows from the user's action without being directly controlled (a cape swinging, a counter that overshoots and settles, a button that squishes) makes a small action feel big. *Schell Lens #64 "Juiciness" pp. 265-266.*
+**P-08 Second-order motion makes small input feel rich.** Motion that follows from the user's action without being directly controlled (a cape swinging, a counter that overshoots and settles, a button that squishes) makes a small action feel big. *Schell Lens #64 "Juiciness" pp. 265-266.* Capes, scarves and ropes: `rope.js` in juice-apply, which swings the same at every frame rate.
 
 **P-09 Sound maps to touch, so vary it.** Sound is the cheapest way to make an interface feel tactile. The ear notices a repeated identical sample, so vary pitch (±5-10%) and volume slightly, and keep a few variants per sound. *Schell ch. 15 "Sound Maps to Touch" p. 275; Rogers 2e ch. 14 pp. 364-370.*
 

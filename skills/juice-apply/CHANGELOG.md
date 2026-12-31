@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261231-2 · 2026-12-31 · `rope.js`: capes and ropes that swing the same at every frame rate (1.11.0)
+- because: P-08 names the swinging cape, and there was no code for one. Sample code found on the way adds gravity x dt to the position and damps per frame, so the swing depends on the frame rate. Five movements (run, stop, jump, turn, dash) at 30, 60, 144 and uneven frame times against 240 fps: looked at in six moments, the tip of a 40 px cape is up to 73.5 px off with that code, 4.3 with this (frame by frame: median 0, up to 11 just after a sudden start at 24 fps). 2.3 microseconds an update. Prompt: a sample by @martijnfolmer (MIT); written fresh.
+- files: scripts/rope.js, SKILL.md (Step 2), ../../tests/check_rope.mjs, juice-principles references/principles.md (P-08)
+
 ### C-20261231-1 · 2026-12-31 · `paint_layer.js`: marks that never fade, sucked up and counted (1.10.0)
 - because: the only advice for lasting marks was a cap of 16 to 32. Measured in Chrome 159 at 1280 x 720 on a 2048 x 2048 level, frame time without vsync, culled list of pre-rendered marks against the layer (which also took 30 new drops and one soak a frame): 32 marks 0.3 and 0.7 ms, 1,000 marks 0.6 and 0.4, 10,000 marks 4.4 and 0.3, 50,000 marks 22.6 and 0.4. Method: https://bsky.app/profile/badpantssituation.bsky.social/post/3mc3boln6xc2d, described in words; written fresh.
 - files: scripts/paint_layer.js, SKILL.md (Step 2), ../../tests/check_paint_layer.mjs, juice-principles references/principles.md (one row)
