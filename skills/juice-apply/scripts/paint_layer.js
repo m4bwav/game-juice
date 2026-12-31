@@ -95,18 +95,19 @@ export class PaintLayer {
   // Covered share (0 to 1) of a disc, to slow a wheel in mud or make steps squelch.
   share(x, y, r) {
     let on = 0;
+    if (r > 0) r = Math.max(r, this.scale * 0.71);
     const all = this._disc(x, y, r, false, (c, i) => { if (c.px[i]) on++; return false; });
     return all ? on / all : 0;
   }
 
   // Draw what the camera sees; returns the chunks drawn. Only those are touched, and only their changed box is uploaded.
   // Chunk edges go to whole pixels of the screen, also under ctx.scale or a camera zoom, so that no seam shows between
-  // chunks. Under a rotated or skewed context that cannot be done: draw to a canvas of the view first. With scale > 1 set ctx.imageSmoothingEnabled = false for hard edges.
+  // chunks. Under a rotated, skewed or mirrored context that is not done: draw to a canvas of the view first. With scale > 1 set ctx.imageSmoothingEnabled = false for hard edges.
   draw(ctx, camX, camY, viewW, viewH) {
     const n = this.chunk, side = n * this.scale;
     const c0 = Math.max(0, Math.floor(camX / side)), c1 = Math.min(this.cols - 1, Math.floor((camX + viewW) / side));
     const r0 = Math.max(0, Math.floor(camY / side)), r1 = Math.floor((Math.min(camY + viewH, this.h * this.scale)) / side);
-    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, straight = !m.b && !m.c;
+    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, straight = !m.b && !m.c && m.a > 0 && m.d > 0;
     const X = (q) => Math.round((q * side - camX) * m.a + m.e), Y = (r) => Math.round((r * side - camY) * m.d + m.f);
     if (straight && ctx.setTransform) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); }
     let drawn = 0;

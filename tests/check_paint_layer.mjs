@@ -67,6 +67,20 @@ assert.equal(ups.length, 1);
 assert.deepEqual(put[1], [-10, 0, 100, 100]);
 assert.equal(d.chunks.get(0).px[50 * 100 + 50], 0xff2010b0); // RGBA bytes b0 10 20 ff
 assert.equal(d.draw(ctx, -500, -500, 100, 100) + d.draw(ctx, 5000, 5000, 100, 100), 0);
+// a tiny disc is asked about where it was painted
+{
+  const t = new PaintLayer(100, 100, { makeCanvas });
+  assert.ok(t.stamp(50, 50, 0.3, 1) >= 1);
+  assert.ok(t.share(50, 50, 0.3) > 0);
+}
+// mirrored: the picture must be mirrored too, so the context's own transform does the work
+{
+  const t = new PaintLayer(100, 100, { makeCanvas }), seen = [];
+  t.stamp(50, 50, 4, 1);
+  t.draw({ getTransform: () => ({ a: -1, b: 0, c: 0, d: 1, e: 100, f: 0 }), setTransform: () => assert.fail("transform replaced"),
+    save() {}, restore() {}, drawImage: (...a) => seen.push(a.slice(1)) }, 0, 0, 100, 100);
+  assert.deepEqual(seen, [[0, 0, 256, 256]]);
+}
 // zoomed: neighbours share their edge on whole screen pixels, and the transform is put back
 for (const zoom of [1.25, 1.5, 0.7]) for (const scale of [1, 1.3]) {
   const z = new PaintLayer(1000, 1000, { chunk: 100, scale, makeCanvas }), at = [], calls = [];
