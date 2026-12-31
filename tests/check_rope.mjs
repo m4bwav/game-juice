@@ -39,6 +39,17 @@ assert.ok(Math.abs(tip[0]) < 0.5 && tip[1] > 49 && tip[1] < 54, "rest at " + tip
 for (let k = 0; k < 600; k++) r.update(1 / 60, 0, 0, 900, 0);
 assert.ok(r.points().at(-1)[0] > 25, "wind pushes it aside");
 
+// what is drawn keeps its length too, in a dash and in a teleport without reset; a bad reset changes nothing
+{
+  const s = new Rope(0, 0, { points: 8, length: 40 });
+  const worst = () => { const c = s.points(); let m = 0; for (let i = 1; i < 8; i++) m = Math.max(m, Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]) / (40 / 7)); return m; };
+  for (let k = 1; k < 40; k++) { s.update(1 / 144, k * 2000 / 144, 0); assert.ok(worst() < 1.0501); }
+  s.update(1 / 144, 5000, 300);
+  assert.ok(worst() < 1.0501);
+  assert.deepEqual(s.points()[0], [5000, 300]);
+  s.reset(NaN, 0); s.reset();
+  assert.deepEqual(s.points()[0], [5000, 300]);
+}
 // a long pause is not caught up, a teleport is a reset, odd input changes nothing
 const before = JSON.stringify(r.points());
 for (const bad of [[0, 1, 1], [-1, 1, 1], [NaN, 1, 1], [0.01, NaN, 1], [0.01, 1, 1, Infinity]]) r.update(...bad);

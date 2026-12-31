@@ -1,6 +1,7 @@
 // harvestwright: bsky-verlet-rope https://bsky.app/profile/martijnfolmer.bsky.social/post/3mp2lcfr5ls2m tier - 2026-12-31
 // Capes, scarves, tails, ropes, antennas for a 2D game: a chain of points that hangs from the character and swings by
-// itself (P-08). It moves the same at 30 and at 240 frames a second. Copy this file into the game.
+// itself (P-08). It moves the same at 30 and at 240 frames a second, for the same path of the neck (wind is
+// read once a frame). Copy this file into the game.
 //
 //   const cape = new Rope(player.x, player.y, { points: 8, length: 40 });
 //   cape.update(dt, neck.x, neck.y, wind, 0);     // once a frame: seconds, where it hangs, sideways and upward push
@@ -25,8 +26,10 @@ export class Rope {
     this.reset(x, y);
   }
 
+  // More points make it stiffer and shorter in its swing, unless `passes` grows with them (40 points: 60 passes).
   // Hang straight and still: at the start, after a teleport or a respawn.
   reset(x, y) {
+    if (!Number.isFinite(x + y)) return;
     for (let i = 0; i < this.n; i++) {
       this.p[2 * i] = this.q[2 * i] = this.o[2 * i] = x;
       this.p[2 * i + 1] = this.q[2 * i + 1] = this.o[2 * i + 1] = y + i * this.link;
@@ -64,7 +67,7 @@ export class Rope {
       p[a] += dx * f * near; p[a + 1] += dy * f * near;
       p[a + 2] -= dx * f * far; p[a + 3] -= dy * f * far;
     }
-    // A quick dash outruns the passes: what is still too long is pulled in from the neck down, so it never stretches.
+    // A quick dash outruns the passes: what is still too long is pulled in from the neck down: no link gets more than 5 % too long.
     for (let i = 1; i < n; i++) {
       const a = 2 * i - 2, dx = p[a + 2] - p[a], dy = p[a + 3] - p[a + 1], d = Math.hypot(dx, dy);
       if (d > link * 1.05) {
@@ -82,6 +85,10 @@ export class Rope {
     for (let i = 0; i < n; i++) {
       const a = 2 * i, w = 1 - i / (n - 1);
       out.push([o[a] + (p[a] - o[a]) * u + mx * w, o[a + 1] + (p[a + 1] - o[a + 1]) * u + my * w]);
+    }
+    for (let i = 1; i < n; i++) { // fitting the neck may stretch it again, a teleport most of all
+      const a = out[i - 1], b = out[i], dx = b[0] - a[0], dy = b[1] - a[1], f = this.link * 1.05 / Math.hypot(dx, dy);
+      if (f < 1) { b[0] = a[0] + dx * f; b[1] = a[1] + dy * f; }
     }
     if (each) out.forEach(each);
     return out;

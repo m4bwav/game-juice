@@ -5,7 +5,7 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 ### C-20261231-2 · 2026-12-31 · `rope.js`: capes and ropes that swing the same at every frame rate (1.11.0)
-- because: P-08 names the swinging cape, and there was no code for one. Sample code found on the way adds gravity x dt to the position and damps per frame, so the swing depends on the frame rate. Five movements (run, stop, jump, turn, dash) at 30, 60, 144 and uneven frame times against 240 fps: the tip of a 40 px cape is up to 73.5 px off with that code, 4.3 with this. 2.3 microseconds an update. Prompt: a sample by @martijnfolmer (MIT); written fresh.
+- because: P-08 names the swinging cape, and there was no code for one. Sample code found on the way adds gravity x dt to the position and damps per frame, so the swing depends on the frame rate. Five movements (run, stop, jump, turn, dash) at 30, 60, 144 and uneven frame times against 240 fps: looked at in six moments, the tip of a 40 px cape is up to 73.5 px off with that code, 4.3 with this (frame by frame: median 0, up to 11 just after a sudden start at 24 fps). 2.3 microseconds an update. Prompt: a sample by @martijnfolmer (MIT); written fresh.
 - files: scripts/rope.js, SKILL.md (Step 2), ../../tests/check_rope.mjs, juice-principles references/principles.md (P-08)
 
 ### C-20261231-1 · 2026-12-31 · `paint_layer.js`: marks that never fade, sucked up and counted (1.10.0)
