@@ -15,7 +15,7 @@
 
 export class PaintLayer {
   constructor(width, height, { scale = 1, chunk = 256, makeCanvas } = {}) {
-    if (!(width > 0 && height > 0 && scale > 0 && chunk >= 8)) throw new RangeError("PaintLayer: bad size, scale or chunk");
+    if (!(width > 0 && height > 0 && scale > 0 && chunk >= 8 && Number.isFinite(width + height + scale + chunk))) throw new RangeError("PaintLayer: bad size, scale or chunk");
     this.scale = scale;
     this.w = Math.ceil(width / scale);
     this.h = Math.ceil(height / scale);
@@ -62,6 +62,7 @@ export class PaintLayer {
 
   // Paint a disc in the colour 0xRRGGBB; a tiny radius still lands on the pixel under it. Returns the pixels newly covered.
   stamp(x, y, r, rgb) {
+    if (!Number.isInteger(rgb)) throw new TypeError("PaintLayer: the colour is a number like 0xb01020, not " + rgb);
     const v = (0xff000000 | ((rgb & 255) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 255)) >>> 0; // little endian RGBA
     let fresh = 0;
     this._disc(x, y, Math.max(r, this.scale * 0.71), true, (c, i) => {
@@ -79,6 +80,7 @@ export class PaintLayer {
   soak(x, y, r, most = Infinity) {
     const found = [];
     if (!(most >= 1)) return 0;
+    if (r > 0) r = Math.max(r, this.scale * 0.71); // reaches every pixel a stamp of the same radius lands on
     this._disc(x, y, r, false, (c, i) => { if (c.px[i]) found.push(c, i); return false; });
     const have = found.length / 2, take = Math.min(have, Math.floor(most));
     for (let k = 0; k < take; k++) {
@@ -98,11 +100,15 @@ export class PaintLayer {
   }
 
   // Draw what the camera sees; returns the chunks drawn. Only those are touched, and only their changed box is uploaded.
-  // Whole pixels, so that no seam shows between chunks. With scale > 1 set ctx.imageSmoothingEnabled = false for hard edges.
+  // Chunk edges go to whole pixels of the screen, also under ctx.scale or a camera zoom, so that no seam shows between
+  // chunks. Under a rotated or skewed context that cannot be done: draw to a canvas of the view first. With scale > 1 set ctx.imageSmoothingEnabled = false for hard edges.
   draw(ctx, camX, camY, viewW, viewH) {
     const n = this.chunk, side = n * this.scale;
     const c0 = Math.max(0, Math.floor(camX / side)), c1 = Math.min(this.cols - 1, Math.floor((camX + viewW) / side));
     const r0 = Math.max(0, Math.floor(camY / side)), r1 = Math.floor((Math.min(camY + viewH, this.h * this.scale)) / side);
+    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, straight = !m.b && !m.c;
+    const X = (q) => Math.round((q * side - camX) * m.a + m.e), Y = (r) => Math.round((r * side - camY) * m.d + m.f);
+    if (straight && ctx.setTransform) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); }
     let drawn = 0;
     for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
       const c = this.chunks.get(r * this.cols + q);
@@ -116,9 +122,11 @@ export class PaintLayer {
         c.ctx.putImageData(c.image, 0, 0, c.x0, c.y0, c.x1 - c.x0 + 1, c.y1 - c.y0 + 1);
         c.x0 = c.y0 = n; c.x1 = c.y1 = -1;
       }
-      ctx.drawImage(c.canvas, Math.round(q * side - camX), Math.round(r * side - camY), side, side);
+      if (straight) ctx.drawImage(c.canvas, X(q), Y(r), X(q + 1) - X(q), Y(r + 1) - Y(r));
+      else ctx.drawImage(c.canvas, q * side - camX, r * side - camY, side, side);
       drawn++;
     }
+    if (straight && ctx.setTransform) ctx.restore();
     return drawn;
   }
 
