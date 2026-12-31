@@ -4,6 +4,12 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261231-1 · 2026-12-31 · `paint_layer.js`: marks that never fade, sucked up and counted (1.10.0)
+- because: the only advice for lasting marks was a cap of 16 to 32. Measured in Chrome 159 at 1280 x 720 on a 2048 x 2048 level, frame time without vsync, culled list of pre-rendered marks against the layer (which also took 30 new drops and one soak a frame): 32 marks 0.3 and 0.7 ms, 1,000 marks 0.6 and 0.4, 10,000 marks 4.4 and 0.3, 50,000 marks 22.6 and 0.4. Method: https://bsky.app/profile/badpantssituation.bsky.social/post/3mc3boln6xc2d, described in words; written fresh.
+- files: scripts/paint_layer.js, SKILL.md (Step 2), ../../tests/check_paint_layer.mjs, juice-principles references/principles.md (one row)
+- What counts is the marks in view: a second benchmark on three level sizes put the crossing at about 300 to 700 of them, so below that the text keeps the list.
+- Chunk edges land on whole screen pixels under any zoom; the first version showed seams at `ctx.scale(1.25, 1.25)`.
+
 ### C-20261225-1 · 2026-12-25 · Godot's `--check-only` calls good scripts broken (1.9.1)
 - because: measured on Godot 4.7.2 with eight of its official demo projects: 17 of 54 good scripts failed `--check-only` with "Identifier not found", every one through an autoload. The editor import named as the other route printed nothing about broken scripts and exited 0.
 - files: SKILL.md (Step 4), version fields
