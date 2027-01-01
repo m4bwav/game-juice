@@ -63,13 +63,19 @@ Then: **"Apply S-01."** juice-apply adds the change behind a `JuiceSettings` tog
 |---|---|---|
 | [juice-scan](skills/juice-scan/SKILL.md) | "make my game feel better", "add juice", "why does combat feel flat" | `juice-report.md`: moment map, quick wins, medium changes, signature moments, over-juice and accessibility findings. Each suggestion names the file and function, technique, principle, parameters, and an engine code sketch |
 | [juice-apply](skills/juice-apply/SKILL.md) | "apply S-03", "add coyote time", "do the quick wins" | the change in your code behind a `JuiceSettings` toggle with named constants and reduce-motion, shake, and flash options, plus `juice-changes.md` with revert notes |
-| [juice-principles](skills/juice-principles/SKILL.md) | "what is hit-stop?", "how much shake is too much?" | answers grounded in 29 medium-independent principles and 14 lenses, with book citations and starting parameters |
+| [juice-principles](skills/juice-principles/SKILL.md) | "what is hit-stop?", "how much shake is too much?" | answers grounded in 31 medium-independent principles and 14 lenses, with book citations and starting parameters |
+
+juice-apply carries three ready-made pieces, each shown with a picture or its output on [the wiki](https://github.com/m4bwav/game-juice/wiki/Ready-Made-Code):
+
+- `rope.js`: capes, scarves and ropes that swing the same at every frame rate.
+- `paint_layer.js`: blood, paint or tracks that never fade, can be sucked up again and are counted to the pixel.
+- `countup_plan.py`: the timeline of a staged score reveal, as JSON.
 
 Engines in v1: **Unity (C#), Godot 4 (GDScript), Roblox (Luau), web (Phaser, PixiJS, GSAP), Pygame**, with lighter notes for LÖVE, Unreal, Defold, and GameMaker.
 
 ## How the scan works
 
-`skills/juice-scan/scripts/juice_scan.py` (standard-library Python, read-only) detects the engine, splits the code into functions, classifies each function as a feel moment (input, movement, jump, attack, hit, death, pickup, score, UI, transition, camera), and lists the feedback it already has across seven channels: visual, motion, camera, audio, UI, haptic, and timing. It reads inline `<script>` blocks of single-file HTML games too. It reports gaps, project-wide findings (no coyote time, no hit-stop, no shake toggle, no pitch variation, a streak with no pitch ladder, no near-miss reward, a reduce-motion setting the shake never reads), and risks (shake every frame, effects spawned per frame, frozen time scale, full-screen flashes). `--audio` adds a sound pass: distance falloff, looped sounds restarted every frame, and flat effect volumes. The agent then reads the code behind each lead, runs the lenses, and writes the report.
+`skills/juice-scan/scripts/juice_scan.py` (standard-library Python, read-only) detects the engine, splits the code into functions, classifies each function as a feel moment (input, movement, jump, attack, hit, death, pickup, score, UI, transition, camera), and lists the feedback it already has across seven channels: visual, motion, camera, audio, UI, haptic, and timing. It reads inline `<script>` blocks of single-file HTML games too. It reports gaps, project-wide findings (no coyote time, no hit-stop, no shake toggle, no pitch variation, a streak with no pitch ladder, no near-miss reward, a reduce-motion setting the shake never reads), and risks (shake every frame, effects spawned per frame, frozen time scale, full-screen flashes). It also compares hit-stop length with the gap between hits, and flags walk clips that ignore speed, dice or loot that resolve in one frame, CSS loops with no reduced-motion rule, and web vibration that iPhones ignore. `--audio` adds a sound pass: distance falloff, looped sounds restarted every frame, flat effect volumes, footsteps that ignore the ground, and a new `AudioContext` per sound. The agent then reads the code behind each lead, runs the lenses, and writes the report.
 
 ```
 python skills/juice-scan/scripts/juice_scan.py path/to/game --md
@@ -93,8 +99,11 @@ The principles (anticipation, impact, follow-through, layering, contrast, restra
 ## Development
 
 ```
-python tests/check_scan.py     # scanner against five sample games (tests/fixtures)
-python tests/check_skills.py   # structure, companions, manifests, links, public-safety guards
+python tests/check_scan.py         # scanner against the 33 sample games in tests/fixtures
+python tests/check_skills.py       # structure, companions, manifests, links, public-safety guards
+python tests/check_countup.py      # the score reveal planner
+node tests/check_rope.mjs          # the cape and rope script
+node tests/check_paint_layer.mjs   # the paint layer
 ```
 
 Both run in CI on Ubuntu and Windows with Python 3.9 and 3.13.
